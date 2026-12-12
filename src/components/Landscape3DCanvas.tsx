@@ -97,6 +97,7 @@ export function Landscape3DCanvas({
   });
 
   const projectedGridRef = useRef<ProjectedVertex[]>([]);
+  const hitRadiusRef = useRef(24);
   const renderTriggerRef = useRef<() => void>(() => {});
 
   const stateRef = useRef({ landscapeId, surface, racers, creatorConfig });
@@ -221,6 +222,7 @@ export function Landscape3DCanvas({
         verts.push(rowArr);
       }
       projectedGridRef.current = flatVerts;
+      hitRadiusRef.current = Math.max(24, Math.min(54, 1.8 * (baseScale / res)));
 
       // Build and depth-sort quads back-to-front
       const quads: Array<{
@@ -356,6 +358,8 @@ export function Landscape3DCanvas({
         })
         .sort((a, b) => b.elevated.depth - a.elevated.depth);
 
+      const placedLabels: Array<{ x: number; y: number }> = [];
+
       for (const { racer, ground, elevated } of racerDrawList) {
         ctx.save();
 
@@ -409,9 +413,19 @@ export function Landscape3DCanvas({
         ctx.textBaseline = 'bottom';
         ctx.fillStyle = 'rgba(6, 9, 19, 0.85)';
         const labelW = ctx.measureText(racer.label).width + 8;
-        ctx.fillRect(elevated.sx - labelW / 2, elevated.sy - 22, labelW, 13);
+        // Stack labels upward when racers coincide (step 0, shared minima) so pills never overprint.
+        let labelY = elevated.sy - 22;
+        for (let attempt = 0; attempt <= racerDrawList.length; attempt++) {
+          const clash = placedLabels.some(
+            (prev) => Math.abs(prev.x - elevated.sx) < 48 && Math.abs(prev.y - labelY) < 15,
+          );
+          if (!clash) break;
+          labelY -= 16;
+        }
+        placedLabels.push({ x: elevated.sx, y: labelY });
+        ctx.fillRect(elevated.sx - labelW / 2, labelY, labelW, 13);
         ctx.fillStyle = racer.color;
-        ctx.fillText(racer.label, elevated.sx, elevated.sy - 11);
+        ctx.fillText(racer.label, elevated.sx, labelY + 11);
 
         ctx.restore();
       }
@@ -456,7 +470,12 @@ export function Landscape3DCanvas({
       if (observer) observer.disconnect();
       if (rafId !== null) window.cancelAnimationFrame(rafId);
     };
-  }, [canvasRef, landscapeId, surface, racers, creatorConfig]);
+  }, [canvasRef]);
+
+  // Data changes only schedule a redraw; the ResizeObserver above is never torn down by training ticks.
+  useEffect(() => {
+    renderTriggerRef.current();
+  }, [landscapeId, surface, racers, creatorConfig]);
 
   const handleClickDrop = (clientX: number, clientY: number) => {
     const canvas = canvasRef.current;
@@ -465,18 +484,24 @@ export function Landscape3DCanvas({
     const cx = clientX - bounds.left;
     const cy = clientY - bounds.top;
 
-    let best: ProjectedVertex | null = null;
-    let bestDistSq = Infinity;
-    for (const v of projectedGridRef.current) {
-      const d2 = (v.sx - cx) ** 2 + (v.sy - cy) ** 2;
-      if (d2 < bestDistSq) {
-        bestDistSq = d2;
-        best = v;
+    const grid = projectedGridRef.current;
+    let bestDist = Infinity;
+    for (const v of grid) {
+      const d = Math.hypot(v.sx - cx, v.sy - cy);
+      if (d < bestDist) bestDist = d;
+    }
+    if (bestDist > hitRadiusRef.current) return;
+
+    // Among vertices near the closest one on screen, prefer the frontmost so a click never snaps
+    // to a valley hidden behind a ridge.
+    let front: ProjectedVertex | null = null;
+    for (const v of grid) {
+      const d = Math.hypot(v.sx - cx, v.sy - cy);
+      if (d <= bestDist + 10 && d <= hitRadiusRef.current && (!front || v.depth < front.depth)) {
+        front = v;
       }
     }
-    if (best && bestDistSq < 180 * 180) {
-      onDropAt(best.dx, best.dy);
-    }
+    if (front) onDropAt(front.dx, front.dy);
   };
 
   return (

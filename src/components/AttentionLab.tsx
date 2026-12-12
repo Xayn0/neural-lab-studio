@@ -320,7 +320,7 @@ export function AttentionLab({ canvasRef, creatorConfig }: AttentionLabProps) {
           <label className="block space-y-1.5 pt-1">
             <div className="flex items-center justify-between">
               <span className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
-                Softmax Temperature (τ)
+                Softmax Temperature <span className="normal-case">(τ)</span>
               </span>
               <span className="font-mono tabular-nums text-cyan-300">
                 {config.temperature.toFixed(2)}

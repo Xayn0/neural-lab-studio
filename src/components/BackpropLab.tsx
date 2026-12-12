@@ -24,6 +24,8 @@ export interface BackpropLabProps {
 const GRID_RES = 56;
 const BOOT_EPOCHS = 25;
 const MAX_HISTORY = 240;
+/** FIFO cap on the dataset so scribbling on the canvas never degrades training frame rate. */
+const MAX_DATA_POINTS = 500;
 
 const DATASETS: Array<{ id: DatasetId; label: string }> = [
   { id: 'spiral', label: 'Two Spirals' },
@@ -246,7 +248,8 @@ export function BackpropLab({ canvasRef, creatorConfig }: BackpropLabProps) {
   const handlePaintPoint = useCallback(
     (x: number, y: number, label: 0 | 1) => {
       sfx.playPaintPoint(label);
-      const nextPoints = [...dataRef.current, { x, y, label }];
+      const grown = [...dataRef.current, { x, y, label }];
+      const nextPoints = grown.length > MAX_DATA_POINTS ? grown.slice(grown.length - MAX_DATA_POINTS) : grown;
       dataRef.current = nextPoints;
       setDataPoints(nextPoints);
 
@@ -577,9 +580,7 @@ export function BackpropLab({ canvasRef, creatorConfig }: BackpropLabProps) {
                 const lr = Number(e.target.value);
                 const next = { ...config, learningRate: lr };
                 setConfig(next);
-                const params = mlpRef.current.getParameters();
-                mlpRef.current.reset({ learningRate: lr });
-                mlpRef.current.setParameters(params);
+                mlpRef.current.setLearningRate(lr);
               }}
               className="w-full lab-range"
             />

@@ -41,7 +41,8 @@ function hexToRgb(hex: string): [number, number, number] {
 
 function truncateToken(token: string, maxChars: number): string {
   if (token.length <= maxChars) return token;
-  return `${token.slice(0, Math.max(2, maxChars - 1))}…`;
+  if (maxChars <= 1) return token.slice(0, 1);
+  return `${token.slice(0, maxChars - 1)}…`;
 }
 
 export function AttentionCanvas({
@@ -131,7 +132,7 @@ export function AttentionCanvas({
       const pillAreaW = Math.max(120, width - sidePad * 2);
       const slotW = pillAreaW / Math.max(1, n);
       const pillGap = n > 14 ? 2 : 4;
-      const pillW = Math.max(14, slotW - pillGap);
+      const pillW = Math.max(4, slotW - pillGap);
 
       const boxes: TokenPillBox[] = [];
       for (let i = 0; i < n; i++) {
@@ -216,6 +217,8 @@ export function AttentionCanvas({
       // Draw Token Pills
       const fontSize = n > 16 ? 8 : n > 11 ? 9 : compact ? 9.5 : 10.5;
       const maxChars = Math.max(2, Math.floor((pillW - 6) / (fontSize * 0.6)));
+      // Narrow pills (e.g. 24 tokens on a 9:16 reel) show a 1-char initial, or a marker dot when even that won't fit.
+      const compactPill = pillW < 18;
       ctx.font = `600 ${fontSize}px ui-monospace, SFMono-Regular, Menlo, monospace`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -227,7 +230,7 @@ export function AttentionCanvas({
 
         ctx.save();
         ctx.beginPath();
-        ctx.roundRect(box.x, box.y, box.w, box.h, 7);
+        ctx.roundRect(box.x, box.y, box.w, box.h, Math.min(7, box.w / 2));
 
         if (isQuery) {
           ctx.fillStyle = `rgba(${ar}, ${ag}, ${ab}, 0.28)`;
@@ -250,7 +253,17 @@ export function AttentionCanvas({
         }
 
         ctx.fillStyle = isQuery ? '#ffffff' : masked ? '#475569' : '#e2e8f0';
-        ctx.fillText(truncateToken(tokens[box.index], maxChars), box.cx, box.y + box.h * 0.5 + 0.5);
+        if (compactPill && pillW < 8) {
+          ctx.beginPath();
+          ctx.arc(box.cx, box.y + box.h * 0.5, 1.6, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.fillText(
+            truncateToken(tokens[box.index], compactPill ? 1 : maxChars),
+            box.cx,
+            box.y + box.h * 0.5 + 0.5,
+          );
+        }
         ctx.restore();
       }
 
@@ -417,7 +430,7 @@ export function AttentionCanvas({
         ref={canvasRef}
         data-testid="lab-canvas"
         aria-label="Transformer multi-head self-attention arcs and scaled dot-product heatmap canvas"
-        className="block w-full h-full cursor-pointer touch-none"
+        className="block w-full h-full cursor-pointer touch-pan-y"
         onPointerDown={(e) => {
           const hit = hitTestToken(e.clientX, e.clientY);
           if (hit !== null) onSelectToken(hit);

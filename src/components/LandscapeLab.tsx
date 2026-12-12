@@ -294,7 +294,7 @@ export function LandscapeLab({ canvasRef, creatorConfig }: LandscapeLabProps) {
           <label className="block space-y-1.5">
             <div className="flex items-center justify-between">
               <span className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
-                Learning Rate (η)
+                Learning Rate <span className="normal-case">(η)</span>
               </span>
               <span className="font-mono tabular-nums text-cyan-300">
                 {config.learningRate.toFixed(3)}
@@ -314,7 +314,7 @@ export function LandscapeLab({ canvasRef, creatorConfig }: LandscapeLabProps) {
           <label className="block space-y-1.5">
             <div className="flex items-center justify-between">
               <span className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
-                Momentum (β)
+                Momentum <span className="normal-case">(β)</span>
               </span>
               <span className="font-mono tabular-nums text-amber-300">
                 {config.momentum.toFixed(2)}
@@ -334,7 +334,7 @@ export function LandscapeLab({ canvasRef, creatorConfig }: LandscapeLabProps) {
           <label className="block space-y-1.5">
             <div className="flex items-center justify-between">
               <span className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
-                Gradient Noise (σ)
+                Gradient Noise <span className="normal-case">(σ)</span>
               </span>
               <span className="font-mono tabular-nums text-violet-300">
                 {config.noiseSigma.toFixed(2)}

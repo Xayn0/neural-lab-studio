@@ -173,6 +173,15 @@ export class BackpropMlp {
     this.initialize();
   }
 
+  /** Changes only the learning rate; weights, epoch and optimizer buffers are left untouched. */
+  setLearningRate(lr: number): void {
+    this.config.learningRate = clamp(
+      finiteOr(lr, this.config.learningRate),
+      1e-6,
+      10,
+    );
+  }
+
   getEpoch(): number {
     return this.epoch;
   }

@@ -35,6 +35,11 @@ export function NetworkGraphCanvas({
   const stateRef = useRef({ snapshot, isTraining, inspectedNeuron });
   stateRef.current = { snapshot, isTraining, inspectedNeuron };
 
+  // Parent clears the inspected neuron on architecture change / reset; drop any stale pin with it.
+  useEffect(() => {
+    if (!inspectedNeuron) pinnedRef.current = null;
+  }, [inspectedNeuron]);
+
   useEffect(() => {
     const canvas = canvasRef.current;
     const container = containerRef.current;

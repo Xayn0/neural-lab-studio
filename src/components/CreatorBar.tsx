@@ -241,6 +241,33 @@ function triggerDownload(href: string, filename: string, shouldRevoke: boolean):
   }
 }
 
+const NATIVE_EXPORT_UNAVAILABLE =
+  'Export saved to browser downloads is unavailable in APK; open in mobile browser to save PNG/Video.';
+
+/** True inside the Capacitor Android/iOS WebView, where blob `<a download>` links are silently dropped. */
+function isNativePlatform(): boolean {
+  if (typeof window === 'undefined') return false;
+  return Boolean(
+    (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.(),
+  );
+}
+
+type NativeShareResult = 'shared' | 'cancelled' | 'unavailable';
+
+/** Hands a captured blob to the native share sheet; never claims success unless the sheet accepted it. */
+async function shareBlobNative(blob: Blob, filename: string, mime: string): Promise<NativeShareResult> {
+  try {
+    if (typeof navigator === 'undefined' || typeof navigator.share !== 'function') return 'unavailable';
+    if (typeof navigator.canShare !== 'function') return 'unavailable';
+    const data: ShareData = { files: [new File([blob], filename, { type: mime })], title: filename };
+    if (!navigator.canShare(data)) return 'unavailable';
+    await navigator.share(data);
+    return 'shared';
+  } catch (err) {
+    return err instanceof DOMException && err.name === 'AbortError' ? 'cancelled' : 'unavailable';
+  }
+}
+
 export function CreatorBar({
   creatorConfig,
   onChange,
@@ -255,10 +282,10 @@ export function CreatorBar({
 
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  const chunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<number | null>(null);
   const noteTimerRef = useRef<number | null>(null);
-  const abortDownloadRef = useRef(false);
+  /** Marks only the currently active recording's closure as discarded (chunks/aborted live per recording). */
+  const discardActiveRef = useRef<(() => void) | null>(null);
 
   const flashNote = useCallback((msg: string) => {
     setStatusNote(msg);
@@ -291,7 +318,8 @@ export function CreatorBar({
 
   const forceStopRecording = useCallback(
     (discardOutput: boolean) => {
-      abortDownloadRef.current = discardOutput;
+      if (discardOutput) discardActiveRef.current?.();
+      discardActiveRef.current = null;
       const recorder = recorderRef.current;
       recorderRef.current = null;
       if (recorder && recorder.state !== 'inactive') {
@@ -328,6 +356,13 @@ export function CreatorBar({
     };
   }, [forceStopRecording]);
 
+  const exportOnNative = (blob: Blob, filename: string, mime: string, kind: 'PNG' | 'Video') => {
+    void shareBlobNative(blob, filename, mime).then((result) => {
+      if (result === 'shared') flashNote(`${kind} Shared`);
+      else if (result === 'unavailable') flashNote(NATIVE_EXPORT_UNAVAILABLE);
+    });
+  };
+
   const handleSnapshotPng = () => {
     const canvas = canvasRef.current;
     if (!canvas) {
@@ -336,10 +371,18 @@ export function CreatorBar({
     }
     sfx.playCapture();
     const filename = `neurallab-${activeLab}-${creatorConfig.aspect}.png`;
+    const native = isNativePlatform();
 
     const fallbackDataUrl = () => {
       try {
         const dataUrl = typeof canvas.toDataURL === 'function' ? canvas.toDataURL('image/png') : '';
+        if (dataUrl && native) {
+          void fetch(dataUrl)
+            .then((res) => res.blob())
+            .then((blob) => exportOnNative(blob, filename, 'image/png', 'PNG'))
+            .catch(() => flashNote(NATIVE_EXPORT_UNAVAILABLE));
+          return;
+        }
         if (dataUrl) {
           triggerDownload(dataUrl, filename, false);
           flashNote('PNG Saved');
@@ -354,7 +397,9 @@ export function CreatorBar({
     if (typeof canvas.toBlob === 'function') {
       try {
         canvas.toBlob((blob) => {
-          if (blob && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+          if (blob && native) {
+            exportOnNative(blob, filename, 'image/png', 'PNG');
+          } else if (blob && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
             const url = URL.createObjectURL(blob);
             triggerDownload(url, filename, true);
             flashNote('PNG Saved');
@@ -374,7 +419,7 @@ export function CreatorBar({
     if (isRecording || recorderRef.current) {
       sfx.playCapture();
       forceStopRecording(false);
-      flashNote('Video Saved');
+      flashNote(isNativePlatform() ? 'Recording stopped' : 'Video Saved');
       return;
     }
 
@@ -384,8 +429,22 @@ export function CreatorBar({
       return;
     }
 
+    // Per-recording state lives in this closure so a late onstop of an old recorder cannot touch a new one.
+    const chunks: Blob[] = [];
+    let aborted = false;
+    let stream: MediaStream | null = null;
+    const stopOwnTracks = () => {
+      stream?.getTracks().forEach((track) => {
+        try {
+          track.stop();
+        } catch {
+          // Ignore track stop errors
+        }
+      });
+    };
+
     try {
-      const stream = canvas.captureStream(60);
+      stream = canvas.captureStream(60);
       const mimeCandidates = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
       const mimeType =
         typeof MediaRecorder.isTypeSupported === 'function'
@@ -395,28 +454,45 @@ export function CreatorBar({
         ? new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 6_000_000 })
         : new MediaRecorder(stream);
 
-      chunksRef.current = [];
-      abortDownloadRef.current = false;
       streamRef.current = stream;
       recorderRef.current = recorder;
+      discardActiveRef.current = () => {
+        aborted = true;
+      };
 
-      recorder.ondataavailable = (ev: BlobEvent) => {
-        if (ev.data && ev.data.size > 0) {
-          chunksRef.current.push(ev.data);
+      // Only the still-active recorder may reset shared recording state.
+      const releaseIfActive = () => {
+        stopOwnTracks();
+        if (recorderRef.current === recorder) {
+          recorderRef.current = null;
+          discardActiveRef.current = null;
+          stopTracks();
+          onRecordingChange(false);
         }
       };
 
-      recorder.onstop = () => {
-        const shouldSave = !abortDownloadRef.current && chunksRef.current.length > 0;
-        const chunks = chunksRef.current.slice();
-        chunksRef.current = [];
-        stopTracks();
-        onRecordingChange(false);
+      recorder.ondataavailable = (ev: BlobEvent) => {
+        if (ev.data && ev.data.size > 0) {
+          chunks.push(ev.data);
+        }
+      };
 
-        if (shouldSave && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
-          const blob = new Blob(chunks, { type: mimeType ?? 'video/webm' });
-          const url = URL.createObjectURL(blob);
-          triggerDownload(url, `neurallab-${activeLab}-${creatorConfig.aspect}.webm`, true);
+      recorder.onerror = () => {
+        aborted = true;
+        releaseIfActive();
+        flashNote('Recording failed');
+      };
+
+      recorder.onstop = () => {
+        releaseIfActive();
+        if (aborted || chunks.length === 0) return;
+
+        const blob = new Blob(chunks, { type: mimeType ?? 'video/webm' });
+        const filename = `neurallab-${activeLab}-${creatorConfig.aspect}.webm`;
+        if (isNativePlatform()) {
+          exportOnNative(blob, filename, blob.type, 'Video');
+        } else if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+          triggerDownload(URL.createObjectURL(blob), filename, true);
         }
       };
 
@@ -429,6 +505,7 @@ export function CreatorBar({
       }, 1000);
       flashNote('Recording 60fps');
     } catch {
+      stopOwnTracks();
       stopTracks();
       onRecordingChange(false);
       flashNote('Recording unavailable');

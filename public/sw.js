@@ -33,19 +33,21 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   if (request.mode === 'navigate') {
+    // Key navigations by pathname so query strings never fan out cache entries.
+    const navKey = url.pathname;
     event.respondWith(
       fetch(request)
         .then((response) => {
           if (response && response.ok) {
             const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)).catch(() => undefined);
+            caches.open(CACHE_NAME).then((cache) => cache.put(navKey, copy)).catch(() => undefined);
           }
           return response;
         })
         .catch(() =>
           caches
-            .match(request)
-            .then((hit) => hit || caches.match('./index.html'))
+            .open(CACHE_NAME)
+            .then((cache) => cache.match(navKey).then((hit) => hit || cache.match('./index.html')))
             .then((r) => r || Response.error()),
         ),
     );
@@ -53,18 +55,21 @@ self.addEventListener('fetch', (event) => {
   }
 
   event.respondWith(
-    caches.match(request).then((cached) => {
-      const networkFetch = fetch(request)
-        .then((response) => {
-          if (response && response.ok) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)).catch(() => undefined);
-          }
-          return response;
-        })
-        .catch(() => cached || Response.error());
+    caches
+      .open(CACHE_NAME)
+      .then((cache) => cache.match(request))
+      .then((cached) => {
+        const networkFetch = fetch(request)
+          .then((response) => {
+            if (response && response.ok) {
+              const copy = response.clone();
+              caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)).catch(() => undefined);
+            }
+            return response;
+          })
+          .catch(() => cached || Response.error());
 
-      return cached || networkFetch;
-    }),
+        return cached || networkFetch;
+      }),
   );
 });

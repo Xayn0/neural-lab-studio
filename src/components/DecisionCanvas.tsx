@@ -180,6 +180,7 @@ export function DecisionCanvas({
   const isPaintingRef = useRef(false);
   const activeLabelRef = useRef<0 | 1>(paintLabel);
   const lastPaintedRef = useRef<{ x: number; y: number } | null>(null);
+  const renderTriggerRef = useRef<() => void>(() => {});
 
   const stateRef = useRef({
     grid,
@@ -413,6 +414,8 @@ export function DecisionCanvas({
       }
     };
 
+    renderTriggerRef.current = scheduleRender;
+
     const syncSize = () => {
       const rect = container.getBoundingClientRect();
       if (rect.width > 0 && rect.height > 0) {
@@ -434,8 +437,12 @@ export function DecisionCanvas({
       if (observer) observer.disconnect();
       if (rafId !== null) window.cancelAnimationFrame(rafId);
     };
+  }, [canvasRef]);
+
+  // Data changes only schedule a redraw; the ResizeObserver above is never torn down by training ticks.
+  useEffect(() => {
+    renderTriggerRef.current();
   }, [
-    canvasRef,
     grid,
     gridResolution,
     neuronGrid,

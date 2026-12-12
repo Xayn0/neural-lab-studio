@@ -382,3 +382,48 @@ describe('BackpropMlp determinism', () => {
     expect(flatParams(c)).not.toEqual(flatParams(new BackpropMlp(config)));
   });
 });
+
+describe('BackpropMlp.setLearningRate', () => {
+  it('changes only the learning rate and keeps epoch, weights and optimizer continuity', () => {
+    const data = generateDataset('spiral', 200, 0.12, 5);
+    const config = makeConfig({ seed: 5, optimizer: 'adam' });
+    const live = new BackpropMlp(config);
+    const control = new BackpropMlp(config);
+    live.trainEpochs(data, 10);
+    control.trainEpochs(data, 10);
+
+    const before = flatParams(live);
+    live.setLearningRate(0.08);
+
+    expect(live.getEpoch()).toBe(10);
+    expect(live.getConfig().learningRate).toBe(0.08);
+    expect(flatParams(live)).toEqual(before);
+
+    // Optimizer buffers survive: one more step equals the control with the same lr applied only to that step.
+    control.setLearningRate(0.08);
+    live.stepEpoch(data);
+    control.stepEpoch(data);
+    expect(flatParams(live)).toEqual(flatParams(control));
+    expect(live.getEpoch()).toBe(11);
+
+    // Unlike reset(), the Adam moments are not zeroed: a reset-based rate change diverges from this path.
+    const resetPath = new BackpropMlp(config);
+    resetPath.trainEpochs(data, 10);
+    const params = resetPath.getParameters();
+    resetPath.reset({ learningRate: 0.08 });
+    resetPath.setParameters(params);
+    resetPath.stepEpoch(data);
+    expect(resetPath.getEpoch()).toBe(1);
+    expect(flatParams(resetPath)).not.toEqual(flatParams(live));
+  });
+
+  it('sanitizes non-finite and out-of-range values', () => {
+    const net = new BackpropMlp(makeConfig());
+    net.setLearningRate(Number.NaN);
+    expect(net.getConfig().learningRate).toBe(DEFAULT_MLP_CONFIG.learningRate);
+    net.setLearningRate(1000);
+    expect(net.getConfig().learningRate).toBe(10);
+    net.setLearningRate(-1);
+    expect(net.getConfig().learningRate).toBe(1e-6);
+  });
+});
