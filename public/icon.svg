@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="NeuralLab Studio">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="75%">
+      <stop offset="0" stop-color="#121a3a"/>
+      <stop offset="1" stop-color="#060913"/>
+    </radialGradient>
+    <linearGradient id="wave" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#22d3ee"/>
+      <stop offset="0.55" stop-color="#a78bfa"/>
+      <stop offset="1" stop-color="#fbbf24"/>
+    </linearGradient>
+    <linearGradient id="face" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#a78bfa" stop-opacity="0.38"/>
+      <stop offset="1" stop-color="#22d3ee" stop-opacity="0.06"/>
+    </linearGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="7" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="16"/>
+    </filter>
+  </defs>
+
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <rect x="6" y="6" width="500" height="500" rx="106" fill="none" stroke="#22d3ee" stroke-opacity="0.18" stroke-width="3"/>
+  <ellipse cx="256" cy="300" rx="150" ry="70" fill="#a78bfa" opacity="0.35" filter="url(#soft)"/>
+
+  <!-- saddle surface: z = x^2 - y^2 projected as a wireframe prism -->
+  <g filter="url(#glow)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M96 292 L256 210 L416 292 L256 394 Z" fill="url(#face)" stroke="url(#wave)" stroke-width="7"/>
+    <!-- wave rows -->
+    <path d="M96 292 C150 226 196 226 256 262 S362 330 416 292" stroke="#22d3ee" stroke-width="9"/>
+    <path d="M176 251 C214 232 232 252 256 286 S322 332 336 271" stroke="#a78bfa" stroke-width="7" stroke-opacity="0.9"/>
+    <path d="M256 210 C232 252 232 332 256 394" stroke="#a78bfa" stroke-width="5" stroke-opacity="0.7"/>
+    <path d="M136 267 C190 300 220 340 256 394" stroke="#22d3ee" stroke-width="4" stroke-opacity="0.55"/>
+    <path d="M376 267 C322 300 292 340 256 394" stroke="#fbbf24" stroke-width="4" stroke-opacity="0.55"/>
+  </g>
+
+  <!-- gradient-descent trail into the saddle -->
+  <path d="M128 140 C176 120 214 150 236 206" fill="none" stroke="#fbbf24" stroke-width="5" stroke-dasharray="2 14" stroke-linecap="round" stroke-opacity="0.9"/>
+
+  <!-- neural nodes -->
+  <g filter="url(#glow)">
+    <circle cx="128" cy="140" r="17" fill="#fbbf24"/>
+    <circle cx="256" cy="210" r="21" fill="#fff" fill-opacity="0.95"/>
+    <circle cx="256" cy="210" r="13" fill="#a78bfa"/>
+    <circle cx="96" cy="292" r="16" fill="#22d3ee"/>
+    <circle cx="416" cy="292" r="16" fill="#22d3ee"/>
+    <circle cx="256" cy="394" r="18" fill="#fbbf24"/>
+    <circle cx="396" cy="150" r="14" fill="#a78bfa"/>
+  </g>
+  <path d="M396 150 L276 204" stroke="#a78bfa" stroke-width="4" stroke-opacity="0.7" stroke-linecap="round"/>
+  <path d="M128 140 L120 276" stroke="#22d3ee" stroke-width="3" stroke-opacity="0.35" stroke-linecap="round"/>
+</svg>

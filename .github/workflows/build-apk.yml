@@ -1,0 +1,110 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: build-apk
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Accept Android SDK licenses
+        run: |
+          SDK_DIR="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          yes | "${SDK_DIR}/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+      - name: Restore fixed debug keystore (optional)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 }}
+        run: |
+          if [ -n "${KEYSTORE_B64}" ]; then
+            mkdir -p ~/.android
+            echo "${KEYSTORE_B64}" | base64 -d > ~/.android/debug.keystore
+            echo "Restored fixed debug keystore."
+          else
+            echo "No ANDROID_DEBUG_KEYSTORE_B64 secret; Gradle will generate a fresh debug keystore."
+          fi
+
+      - name: Add and configure Android platform
+        run: |
+          npx cap add android
+          node scripts/configure-android.mjs
+          npx cap sync android
+
+      - name: Assemble debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug
+
+      - name: Collect APK
+        run: |
+          mkdir -p dist-apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist-apk/NeuralLab-Studio-debug.apk
+          ls -l dist-apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NeuralLab-Studio-debug-apk
+          path: dist-apk/NeuralLab-Studio-debug.apk
+          if-no-files-found: error
+
+  publish:
+    needs: apk
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: NeuralLab-Studio-debug-apk
+          path: dist-apk
+
+      - name: Move latest-apk tag
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -f latest-apk "$GITHUB_SHA"
+          git push -f origin refs/tags/latest-apk
+
+      - name: Create or update latest-apk release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view latest-apk >/dev/null 2>&1; then
+            gh release upload latest-apk dist-apk/NeuralLab-Studio-debug.apk --clobber
+          else
+            gh release create latest-apk dist-apk/NeuralLab-Studio-debug.apk \
+              --verify-tag \
+              --title "NeuralLab Studio (latest debug APK)" \
+              --notes "Latest debug APK built from main. Direct install: download and open on Android (allow unknown sources)."
+          fi
