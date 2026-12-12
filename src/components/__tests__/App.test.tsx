@@ -241,6 +241,40 @@ describe('NeuralLab Studio App Integration', () => {
     expect(screen.getByTestId('view-mode-arcs').getAttribute('aria-pressed')).toBe('true');
   });
 
+  it('Attention: discloses hand-crafted weights and offers random and in-browser trained modes', () => {
+    render(<App />);
+    fireEvent.click(screen.getByTestId('lab-tab-attention'));
+
+    // Default mode is labelled as hand-crafted, with the explainer open.
+    expect(screen.getByTestId('attention-mode-handcrafted').getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByTestId('attention-weights-badge').textContent).toMatch(/hand-crafted.*not learned/i);
+    expect(screen.getByTestId('attention-explainer').textContent).toMatch(/word lists/);
+    expect(screen.getByTestId('attention-preset-note').textContent).toMatch(/by construction/);
+
+    fireEvent.click(screen.getByTestId('attention-mode-random'));
+    expect(screen.getByTestId('attention-weights-badge').textContent).toMatch(/random/i);
+    expect(screen.getByTestId('head-tab-0').textContent).toContain('Random head 0');
+    fireEvent.click(screen.getByTestId('btn-attention-reroll'));
+    expect(screen.getByTestId('attention-text-input')).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('attention-mode-trained'));
+    expect(screen.queryByTestId('attention-text-input')).toBeNull();
+    expect(screen.getByTestId('toy-step').textContent).toBe('0');
+    expect(screen.getByTestId('toy-accuracy').textContent).toBe('—');
+    // Copy-previous is causal, so the mask is forced on and locked.
+    fireEvent.change(screen.getByTestId('toy-task-select'), { target: { value: 'previous' } });
+    const causal = screen.getByTestId('btn-causal-mask') as HTMLButtonElement;
+    expect(causal.getAttribute('aria-pressed')).toBe('true');
+    expect(causal.disabled).toBe(true);
+    fireEvent.click(screen.getByTestId('btn-toy-burst'));
+    expect(screen.getByTestId('toy-step').textContent).toBe('100');
+    expect(screen.getByTestId('toy-accuracy').textContent).toMatch(/^\d+%$/);
+    expect(screen.getByTestId('head-tab-1').textContent).toContain('Learned head 1');
+    expect(screen.queryByTestId('head-tab-2')).toBeNull();
+    fireEvent.click(screen.getByTestId('btn-toy-reset'));
+    expect(screen.getByTestId('toy-step').textContent).toBe('0');
+  });
+
   it('Convolution Lab: 6 patterns, 10 kernels, editable 3×3 matrix and a live window readout', () => {
     render(<App />);
     fireEvent.click(screen.getByTestId('lab-tab-convolution'));
