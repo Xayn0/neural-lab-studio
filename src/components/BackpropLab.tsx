@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FastForward, Pause, Play, RotateCcw, Sparkles, Paintbrush } from 'lucide-react';
-import { BackpropMlp, generateDataset } from '../ml';
+import { FastForward, Pause, Play, RotateCcw, Sparkles, Paintbrush, Waves } from 'lucide-react';
+import {
+  BACKPROP_STORY_EPOCHS,
+  BACKPROP_STORY_PRESETS,
+  BackpropMlp,
+  classifyGradientFlow,
+  generateDataset,
+  layerGradientStats,
+} from '../ml';
 import {
   DEFAULT_MLP_CONFIG,
   type ActivationId,
@@ -32,11 +39,26 @@ const DATASETS: Array<{ id: DatasetId; label: string }> = [
   { id: 'rings', label: 'Concentric Rings' },
   { id: 'xor', label: 'XOR Quadrants' },
   { id: 'moons', label: 'Interlocking Moons' },
+  { id: 'checkerboard', label: 'Checkerboard 3×3' },
+  { id: 'clusters', label: 'Gaussian Clusters' },
+  { id: 'sine', label: 'Sine Wave Divide' },
   { id: 'custom', label: 'Custom Paint Sandbox' },
 ];
 
-const ACTIVATIONS: ActivationId[] = ['tanh', 'relu', 'swish', 'gelu'];
-const OPTIMIZERS: OptimizerId[] = ['adam', 'rmsprop', 'momentum', 'sgd'];
+const ACTIVATIONS: ActivationId[] = ['tanh', 'relu', 'leaky-relu', 'swish', 'gelu'];
+const OPTIMIZERS: OptimizerId[] = ['adam', 'adamw', 'rmsprop', 'nesterov', 'momentum', 'sgd'];
+const FLOW_VERDICTS = {
+  vanishing: { label: 'Vanishing', tone: 'text-rose-300 bg-rose-500/15 border-rose-400/45' },
+  healthy: { label: 'Healthy', tone: 'text-emerald-300 bg-emerald-500/15 border-emerald-400/45' },
+  exploding: { label: 'Exploding', tone: 'text-amber-300 bg-amber-500/15 border-amber-400/45' },
+  idle: { label: 'Idle', tone: 'text-slate-400 bg-slate-900 border-slate-700/70' },
+} as const;
+
+function flowLayerLabel(index: number, total: number): string {
+  const from = index === 0 ? 'In' : `H${index}`;
+  const to = index === total - 1 ? 'Out' : `H${index + 1}`;
+  return `${from}→${to}`;
+}
 const ARCHITECTURES: Array<{ label: string; layers: number[] }> = [
   { label: '[6, 6]', layers: [6, 6] },
   { label: '[8, 8]', layers: [8, 8] },
@@ -142,6 +164,7 @@ export function BackpropLab({ canvasRef, creatorConfig }: BackpropLabProps) {
   const [paintLabel, setPaintLabel] = useState<0 | 1>(1);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isTimelapsing, setIsTimelapsing] = useState(false);
+  const [activeStory, setActiveStory] = useState<string | null>(null);
 
   const refreshVisuals = useCallback(() => {
     const mlp = mlpRef.current;
@@ -271,6 +294,9 @@ export function BackpropLab({ canvasRef, creatorConfig }: BackpropLabProps) {
       GRID_RES,
     );
   }, [inspectedNeuron, snapshot]);
+
+  const flowStats = useMemo(() => layerGradientStats(snapshot.weightGrads), [snapshot]);
+  const flowVerdict = FLOW_VERDICTS[classifyGradientFlow(flowStats)];
 
   const latest = history[history.length - 1];
   const displayEpoch = snapshot.epoch;
@@ -442,8 +468,99 @@ export function BackpropLab({ canvasRef, creatorConfig }: BackpropLabProps) {
           />
         </div>
 
+        {/* Per-Layer Gradient Flow */}
+        <div data-testid="gradient-flow-panel" className="lab-panel rounded-2xl p-3.5 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-300 inline-flex items-center gap-1.5">
+              <Waves className="w-3.5 h-3.5 text-cyan-300" />
+              <span>Gradient Flow</span>
+            </h2>
+            <span
+              data-testid="gradient-flow-verdict"
+              className={`text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded-md border ${flowVerdict.tone}`}
+            >
+              {flowVerdict.label}
+            </span>
+          </div>
+          <div className="space-y-1.5">
+            {flowStats.map((stat, i) => (
+              <div key={i} className="grid grid-cols-[48px_minmax(0,1fr)_52px] items-center gap-2">
+                <span className="text-[10px] font-mono text-slate-400 truncate">
+                  {flowLayerLabel(i, flowStats.length)}
+                </span>
+                <div className="h-2 rounded-full bg-slate-900 overflow-hidden">
+                  <div
+                    data-testid={`gradient-flow-bar-${i}`}
+                    className="h-full rounded-full transition-all duration-150"
+                    style={{
+                      width: `${Math.max(2, stat.relative * 100)}%`,
+                      backgroundColor:
+                        stat.relative < 0.12 ? '#fb7185' : stat.relative < 0.4 ? '#fbbf24' : '#34d399',
+                    }}
+                  />
+                </div>
+                <span className="text-[10px] font-mono tabular-nums text-slate-300 text-right">
+                  {stat.rms.toExponential(1)}
+                </span>
+              </div>
+            ))}
+          </div>
+          <p className="text-[10.5px] text-slate-500 leading-snug">
+            RMS of ∂L/∂W per weight matrix. Bars near the input shrinking next to the output bar means the
+            signal is vanishing on its way back.
+          </p>
+        </div>
+
         {/* Hyperparameters */}
         <div className="lab-panel rounded-2xl p-3.5 space-y-3 text-xs">
+          {/* Viral Story Presets */}
+          <div className="space-y-1.5">
+            <span className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold inline-flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-violet-300" />
+              Story Presets
+            </span>
+            <div className="grid grid-cols-2 gap-1.5">
+              {BACKPROP_STORY_PRESETS.map((story) => {
+                const active = activeStory === story.id;
+                return (
+                  <button
+                    key={story.id}
+                    type="button"
+                    data-testid={`backprop-story-${story.id}`}
+                    aria-pressed={active}
+                    title={story.blurb}
+                    onClick={() => {
+                      sfx.playClick();
+                      setActiveStory(story.id);
+                      rebuildLab(
+                        {
+                          ...config,
+                          ...story.patch,
+                          hiddenLayers: [...story.patch.hiddenLayers],
+                        },
+                        BACKPROP_STORY_EPOCHS,
+                        false,
+                      );
+                    }}
+                    className={`rounded-lg px-2 py-1.5 text-left border transition ${
+                      active
+                        ? 'bg-violet-500/20 text-violet-100 border-violet-400/55'
+                        : 'bg-slate-950/75 text-slate-300 border-slate-800 hover:border-slate-600'
+                    }`}
+                  >
+                    <div className="text-[11px] font-semibold">{story.label}</div>
+                    <div className="text-[10px] font-mono text-slate-400">{story.layers}</div>
+                  </button>
+                );
+              })}
+            </div>
+            {activeStory && (
+              <p className="text-[10.5px] text-slate-400 leading-snug">
+                {BACKPROP_STORY_PRESETS.find((st) => st.id === activeStory)?.blurb}
+              </p>
+            )}
+          </div>
+
           {/* Dataset */}
           <label className="block space-y-1">
             <span className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
@@ -454,6 +571,7 @@ export function BackpropLab({ canvasRef, creatorConfig }: BackpropLabProps) {
               value={config.dataset}
               onChange={(e) => {
                 sfx.playClick();
+                setActiveStory(null);
                 const dataset = e.target.value as DatasetId;
                 const next = { ...config, dataset };
                 rebuildLab(next, dataset === 'custom' ? 10 : BOOT_EPOCHS, false);
@@ -473,7 +591,7 @@ export function BackpropLab({ canvasRef, creatorConfig }: BackpropLabProps) {
             <span className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
               Activation
             </span>
-            <div className="grid grid-cols-4 gap-1.5">
+            <div className="grid grid-cols-3 gap-1.5">
               {ACTIVATIONS.map((act) => {
                 const active = config.activation === act;
                 return (
@@ -482,6 +600,7 @@ export function BackpropLab({ canvasRef, creatorConfig }: BackpropLabProps) {
                     type="button"
                     onClick={() => {
                       sfx.playClick();
+                      setActiveStory(null);
                       rebuildLab({ ...config, activation: act }, BOOT_EPOCHS, config.dataset === 'custom');
                     }}
                     className={`rounded-lg py-1.5 text-[11px] font-mono font-semibold border transition ${
@@ -502,7 +621,7 @@ export function BackpropLab({ canvasRef, creatorConfig }: BackpropLabProps) {
             <span className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
               Optimizer
             </span>
-            <div className="grid grid-cols-4 gap-1.5">
+            <div className="grid grid-cols-3 gap-1.5">
               {OPTIMIZERS.map((opt) => {
                 const active = config.optimizer === opt;
                 return (
@@ -511,6 +630,7 @@ export function BackpropLab({ canvasRef, creatorConfig }: BackpropLabProps) {
                     type="button"
                     onClick={() => {
                       sfx.playClick();
+                      setActiveStory(null);
                       rebuildLab({ ...config, optimizer: opt }, BOOT_EPOCHS, config.dataset === 'custom');
                     }}
                     className={`rounded-lg py-1.5 text-[11px] font-mono font-semibold border transition ${
@@ -541,6 +661,7 @@ export function BackpropLab({ canvasRef, creatorConfig }: BackpropLabProps) {
                     type="button"
                     onClick={() => {
                       sfx.playClick();
+                      setActiveStory(null);
                       rebuildLab(
                         { ...config, hiddenLayers: [...arch.layers] },
                         BOOT_EPOCHS,
@@ -584,6 +705,37 @@ export function BackpropLab({ canvasRef, creatorConfig }: BackpropLabProps) {
               }}
               className="w-full lab-range"
             />
+          </label>
+
+          {/* L2 Regularization */}
+          <label className="block space-y-1.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
+                L2 Regularization <span className="normal-case">(λ)</span>
+              </span>
+              <span className="font-mono tabular-nums text-emerald-300">
+                {config.l2Reg.toFixed(4)}
+              </span>
+            </div>
+            <input
+              type="range"
+              data-testid="l2-slider"
+              min={0}
+              max={0.05}
+              step={0.0005}
+              value={config.l2Reg}
+              onChange={(e) => {
+                const l2Reg = Number(e.target.value);
+                setActiveStory(null);
+                setConfig({ ...config, l2Reg });
+                mlpRef.current.setL2Reg(l2Reg);
+              }}
+              className="w-full lab-range"
+            />
+            <div className="flex justify-between text-[10px] font-mono text-slate-500">
+              <span>0 (free to overfit)</span>
+              <span>0.05 (strong decay)</span>
+            </div>
           </label>
         </div>
       </aside>

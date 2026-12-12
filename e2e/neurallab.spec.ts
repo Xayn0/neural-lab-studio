@@ -80,6 +80,71 @@ test('Transformer Attention presets and causal mask', async ({ page }, testInfo)
   await page.screenshot({ path: `e2e/screenshots/attention-${testInfo.project.name}.png` });
 });
 
+test('six lab tabs wrap without horizontal overflow and expose the MuJoCo 3D link', async ({ page }) => {
+  const tabs = ['backprop', 'landscape', 'attention', 'convolution', 'diffusion', 'qlearning'];
+  for (const id of tabs) await expect(tid(page, `lab-tab-${id}`)).toBeVisible();
+  await expect(tid(page, 'link-mujoco-3d')).toHaveAttribute('href', 'https://xayn0.github.io/mujoco-rl-3d/');
+
+  // Every tab button must sit fully inside the viewport (no clipped or off-screen tabs).
+  const viewport = page.viewportSize();
+  for (const id of tabs) {
+    const box = await tid(page, `lab-tab-${id}`).boundingBox();
+    expect(box, `${id} tab box`).not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(-1);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(viewport!.width + 1);
+  }
+  await expectNoHorizontalOverflow(page);
+});
+
+test('Convolution Lab sweeps a kernel and accepts custom drawing', async ({ page }, testInfo) => {
+  await tid(page, 'lab-tab-convolution').click();
+  await expect(tid(page, 'lab-canvas')).toBeVisible();
+  await tid(page, 'conv-kernel-laplacian').click();
+  await tid(page, 'conv-pattern-robot-face').click();
+  await expect.poll(() => tid(page, 'conv-readout').innerText(), { timeout: 10_000 }).toMatch(/\d+% of 26×26/);
+
+  const canvas = tid(page, 'lab-canvas');
+  // On phones the controls sit below the canvas, so earlier clicks may have scrolled it away.
+  await canvas.scrollIntoViewIfNeeded();
+  const box = (await canvas.boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.5);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.6, { steps: 6 });
+  await page.mouse.up();
+  await expect(tid(page, 'conv-pattern-custom')).toHaveAttribute('aria-pressed', 'true');
+
+  await page.screenshot({ path: `e2e/screenshots/convolution-${testInfo.project.name}.png` });
+});
+
+test('Diffusion Lab denoises noise into art and scrubs the schedule', async ({ page }, testInfo) => {
+  await tid(page, 'lab-tab-diffusion').click();
+  await expect(tid(page, 'lab-canvas')).toBeVisible();
+  await tid(page, 'btn-diffusion-field').click();
+  await tid(page, 'sampler-ddpm').click();
+  await tid(page, 'btn-diffusion-timelapse').click();
+  await expect
+    .poll(async () => Number.parseFloat(await tid(page, 'diffusion-t-value').innerText()), { timeout: 15_000 })
+    .toBeLessThan(0.6);
+
+  await tid(page, 'diffusion-t-slider').fill('0.5');
+  await expect(tid(page, 'diffusion-t-value')).toHaveText('0.50');
+  await page.screenshot({ path: `e2e/screenshots/diffusion-${testInfo.project.name}.png` });
+});
+
+test('Q-Learning Arena trains with a +100 episode burst', async ({ page }, testInfo) => {
+  await tid(page, 'lab-tab-qlearning').click();
+  await expect(tid(page, 'lab-canvas')).toBeVisible();
+  const before = await readNumber(page, 'ql-episodes');
+  await tid(page, 'btn-ql-burst').click();
+  await expect.poll(() => readNumber(page, 'ql-episodes'), { timeout: 15_000 }).toBeGreaterThanOrEqual(before + 100);
+
+  await tid(page, 'ql-tool-wall').click();
+  await tid(page, 'lab-canvas').scrollIntoViewIfNeeded();
+  const box = (await tid(page, 'lab-canvas').boundingBox())!;
+  await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.4);
+  await page.screenshot({ path: `e2e/screenshots/qlearning-${testInfo.project.name}.png` });
+});
+
 test('Creator Studio switches to 9:16 Reels and snapshots PNG', async ({ page }, testInfo) => {
   const aspect = tid(page, 'aspect-btn-reels-9-16');
   if (!(await aspect.isVisible())) {

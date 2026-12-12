@@ -3,8 +3,11 @@ import {
   Activity,
   Brain,
   ExternalLink,
+  Gamepad2,
+  Grid3x3,
   Mountain,
   Network,
+  Sparkles,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -17,6 +20,9 @@ import { sfx } from './audio/sfx';
 import { BackpropLab } from './components/BackpropLab';
 import { LandscapeLab } from './components/LandscapeLab';
 import { AttentionLab } from './components/AttentionLab';
+import { ConvolutionLab } from './components/ConvolutionLab';
+import { DiffusionLab } from './components/DiffusionLab';
+import { QLearningLab } from './components/QLearningLab';
 import { CreatorBar } from './components/CreatorBar';
 
 const LAB_TABS: Array<{
@@ -28,6 +34,9 @@ const LAB_TABS: Array<{
   { id: 'backprop', label: 'Backprop Arena', shortLabel: 'Backprop', icon: Activity },
   { id: 'landscape', label: '3D Loss Race', shortLabel: '3D Race', icon: Mountain },
   { id: 'attention', label: 'Transformer Attention', shortLabel: 'Attention', icon: Network },
+  { id: 'convolution', label: 'Convolution Kernels', shortLabel: 'Conv', icon: Grid3x3 },
+  { id: 'diffusion', label: 'Diffusion & Flow', shortLabel: 'Diffusion', icon: Sparkles },
+  { id: 'qlearning', label: 'Q-Learning Arena', shortLabel: 'Q-Learn', icon: Gamepad2 },
 ];
 
 export function App() {
@@ -74,10 +83,10 @@ export function App() {
             </div>
           </div>
 
-          {/* 3 Lab Switcher Tabs */}
+          {/* 6 Lab Switcher Tabs: 3×2 grid on phones, 6×1 on tablets, inline pill row on desktop */}
           <nav
             aria-label="Interactive AI Laboratories"
-            className="order-3 md:order-2 w-full md:w-auto flex items-center gap-1 rounded-xl bg-slate-950/85 p-1 border border-slate-800/90"
+            className="order-3 lg:order-2 w-full lg:w-auto grid grid-cols-3 sm:grid-cols-6 lg:flex lg:items-center gap-1 rounded-xl bg-slate-950/85 p-1 border border-slate-800/90"
           >
             {LAB_TABS.map((tab) => {
               const Icon = tab.icon;
@@ -90,23 +99,23 @@ export function App() {
                   aria-pressed={active}
                   disabled={isRecording}
                   title={isRecording ? 'Stop recording before switching labs' : tab.label}
+                  aria-label={tab.label}
                   onClick={() => handleLabSwitch(tab.id)}
-                  className={`flex-1 md:flex-initial inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 sm:px-3 py-1.5 text-xs font-semibold transition border ${
+                  className={`min-w-0 inline-flex items-center justify-center gap-1.5 rounded-lg px-1.5 sm:px-2.5 py-1.5 text-xs font-semibold transition border ${
                     active
                       ? 'bg-cyan-500/20 text-cyan-100 border-cyan-400/50 shadow-[0_0_16px_rgba(34,211,238,0.16)]'
                       : 'text-slate-400 border-transparent hover:text-slate-200 hover:bg-slate-800/60'
                   } disabled:opacity-45 disabled:cursor-not-allowed`}
                 >
                   <Icon className="w-3.5 h-3.5 shrink-0" />
-                  <span className="hidden sm:inline whitespace-nowrap">{tab.label}</span>
-                  <span className="sm:hidden whitespace-nowrap">{tab.shortLabel}</span>
+                  <span className="truncate whitespace-nowrap">{tab.shortLabel}</span>
                 </button>
               );
             })}
           </nav>
 
           {/* Right Controls: Sound Toggle + External Ecosystem Links */}
-          <div className="order-2 md:order-3 flex items-center gap-1.5 sm:gap-2">
+          <div className="order-2 lg:order-3 min-w-0 max-w-full flex flex-wrap items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               data-testid="btn-sound-toggle"
@@ -146,6 +155,17 @@ export function App() {
               <span>PocketPlay OS ↗</span>
               <ExternalLink className="w-2.5 h-2.5 opacity-60 hidden sm:inline" />
             </a>
+
+            <a
+              href="https://xayn0.github.io/mujoco-rl-3d/"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="link-mujoco-3d"
+              className="inline-flex items-center gap-1 rounded-xl px-2 py-1.5 text-[11px] font-medium bg-slate-900/75 text-slate-300 border border-slate-800 hover:border-emerald-400/50 hover:text-emerald-200 transition whitespace-nowrap"
+            >
+              <span>MuJoCo 3D ↗</span>
+              <ExternalLink className="w-2.5 h-2.5 opacity-60 hidden sm:inline" />
+            </a>
           </div>
         </div>
       </header>
@@ -161,6 +181,15 @@ export function App() {
           )}
           {activeLab === 'attention' && (
             <AttentionLab canvasRef={canvasRef} creatorConfig={creatorConfig} />
+          )}
+          {activeLab === 'convolution' && (
+            <ConvolutionLab canvasRef={canvasRef} creatorConfig={creatorConfig} />
+          )}
+          {activeLab === 'diffusion' && (
+            <DiffusionLab canvasRef={canvasRef} creatorConfig={creatorConfig} />
+          )}
+          {activeLab === 'qlearning' && (
+            <QLearningLab canvasRef={canvasRef} creatorConfig={creatorConfig} />
           )}
         </div>
 

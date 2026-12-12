@@ -1,11 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pause, Play, RotateCcw, Trophy } from 'lucide-react';
-import { LANDSCAPE_META, OptimizerRaceEngine, RACER_META } from '../ml';
+import { Layers, Pause, Play, RotateCcw, Sparkles, Trophy } from 'lucide-react';
+import {
+  LANDSCAPE_META,
+  LANDSCAPE_STORY_PRESETS,
+  OPTIMIZER_ORDER,
+  OptimizerRaceEngine,
+  RACER_META,
+} from '../ml';
 import {
   DEFAULT_LANDSCAPE_CONFIG,
   type CreatorStudioConfig,
   type LandscapeConfig,
   type LandscapeId,
+  type LrScheduleId,
   type OptimizerId,
   type OptimizerRacerState,
   type SurfaceGrid,
@@ -19,8 +26,22 @@ export interface LandscapeLabProps {
 }
 
 const SURFACE_RESOLUTION = 34;
-const LANDSCAPE_ORDER: LandscapeId[] = ['saddle', 'rosenbrock', 'beale', 'himmelblau', 'rastrigin'];
-const OPTIMIZER_IDS: OptimizerId[] = ['sgd', 'momentum', 'rmsprop', 'adam'];
+const LANDSCAPE_ORDER: LandscapeId[] = [
+  'saddle',
+  'rosenbrock',
+  'beale',
+  'himmelblau',
+  'rastrigin',
+  'ackley',
+  'styblinski',
+  'double-well',
+];
+const OPTIMIZER_IDS: readonly OptimizerId[] = OPTIMIZER_ORDER;
+const LR_SCHEDULES: Array<{ id: LrScheduleId; label: string; title: string }> = [
+  { id: 'constant', label: 'Constant', title: 'η stays fixed for the whole race' },
+  { id: 'cosine', label: 'Cosine', title: 'η anneals along a half cosine to ~2%' },
+  { id: 'warmup-cosine', label: 'Warmup+Cos', title: 'Linear warmup, then cosine annealing' },
+];
 
 interface RaceBoot {
   engine: OptimizerRaceEngine;
@@ -50,6 +71,8 @@ export function LandscapeLab({ canvasRef, creatorConfig }: LandscapeLabProps) {
   const [surface, setSurface] = useState<SurfaceGrid>(() => bootRef.current!.surface);
   const [racers, setRacers] = useState<OptimizerRacerState[]>(() => bootRef.current!.racers);
   const [isPlaying, setIsPlaying] = useState(true);
+  const [showContourFloor, setShowContourFloor] = useState(false);
+  const [activeStory, setActiveStory] = useState<string | null>(null);
 
   // Smooth auto-play animation cadence
   useEffect(() => {
@@ -156,6 +179,24 @@ export function LandscapeLab({ canvasRef, creatorConfig }: LandscapeLabProps) {
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Reset</span>
             </button>
+
+            <button
+              type="button"
+              data-testid="btn-contour-floor"
+              aria-pressed={showContourFloor}
+              onClick={() => {
+                sfx.playClick();
+                setShowContourFloor((v) => !v);
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold border transition ${
+                showContourFloor
+                  ? 'bg-emerald-500/20 text-emerald-100 border-emerald-400/55'
+                  : 'bg-slate-900/80 text-slate-300 border-slate-700/70 hover:text-white hover:border-slate-500'
+              }`}
+            >
+              <Layers className="w-3.5 h-3.5 text-emerald-300" />
+              <span>Contour Floor</span>
+            </button>
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
@@ -192,6 +233,7 @@ export function LandscapeLab({ canvasRef, creatorConfig }: LandscapeLabProps) {
           surface={surface}
           racers={racers}
           creatorConfig={creatorConfig}
+          showContourFloor={showContourFloor}
           onDropAt={handleDropAt}
         />
 
@@ -269,6 +311,45 @@ export function LandscapeLab({ canvasRef, creatorConfig }: LandscapeLabProps) {
 
         {/* Landscape & Optimizer Controls */}
         <div className="lab-panel rounded-2xl p-3.5 space-y-3 text-xs">
+          {/* Viral Story Presets */}
+          <div className="space-y-1.5">
+            <span className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold inline-flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-violet-300" />
+              Story Presets
+            </span>
+            <div className="grid grid-cols-2 gap-1.5">
+              {LANDSCAPE_STORY_PRESETS.map((story) => {
+                const active = activeStory === story.id;
+                return (
+                  <button
+                    key={story.id}
+                    type="button"
+                    data-testid={`landscape-story-${story.id}`}
+                    aria-pressed={active}
+                    title={story.blurb}
+                    onClick={() => {
+                      sfx.playClick();
+                      setActiveStory(story.id);
+                      applyPatch(story.patch, true);
+                    }}
+                    className={`rounded-lg px-2 py-1.5 text-left text-[11px] font-semibold border transition ${
+                      active
+                        ? 'bg-violet-500/20 text-violet-100 border-violet-400/55'
+                        : 'bg-slate-950/75 text-slate-300 border-slate-800 hover:border-slate-600'
+                    }`}
+                  >
+                    {story.label}
+                  </button>
+                );
+              })}
+            </div>
+            {activeStory && (
+              <p className="text-[10.5px] text-slate-400 leading-snug">
+                {LANDSCAPE_STORY_PRESETS.find((st) => st.id === activeStory)?.blurb}
+              </p>
+            )}
+          </div>
+
           <label className="block space-y-1">
             <span className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
               Loss Surface
@@ -278,6 +359,7 @@ export function LandscapeLab({ canvasRef, creatorConfig }: LandscapeLabProps) {
               value={config.landscape}
               onChange={(e) => {
                 sfx.playClick();
+                setActiveStory(null);
                 const landscape = e.target.value as LandscapeId;
                 applyPatch({ landscape }, true);
               }}
@@ -303,13 +385,44 @@ export function LandscapeLab({ canvasRef, creatorConfig }: LandscapeLabProps) {
             <input
               type="range"
               min={0.005}
-              max={0.2}
+              max={0.4}
               step={0.005}
               value={config.learningRate}
               onChange={(e) => applyPatch({ learningRate: Number(e.target.value) })}
               className="w-full lab-range"
             />
           </label>
+
+          <div className="space-y-1.5">
+            <span className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
+              LR Schedule
+            </span>
+            <div className="grid grid-cols-3 gap-1.5">
+              {LR_SCHEDULES.map((sched) => {
+                const active = config.lrSchedule === sched.id;
+                return (
+                  <button
+                    key={sched.id}
+                    type="button"
+                    data-testid={`lr-schedule-${sched.id}`}
+                    aria-pressed={active}
+                    title={sched.title}
+                    onClick={() => {
+                      sfx.playClick();
+                      applyPatch({ lrSchedule: sched.id });
+                    }}
+                    className={`rounded-lg py-1.5 text-[10.5px] font-mono font-semibold border transition ${
+                      active
+                        ? 'bg-cyan-500/20 text-cyan-200 border-cyan-400/50'
+                        : 'bg-slate-950/75 text-slate-400 border-slate-800 hover:text-slate-200'
+                    }`}
+                  >
+                    {sched.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
           <label className="block space-y-1.5">
             <div className="flex items-center justify-between">

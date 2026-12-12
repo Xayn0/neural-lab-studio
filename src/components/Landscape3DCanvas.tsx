@@ -14,6 +14,8 @@ export interface Landscape3DCanvasProps {
   surface: SurfaceGrid;
   racers: OptimizerRacerState[];
   creatorConfig: CreatorStudioConfig;
+  /** Projects a 2D height-contour map onto the floor beneath the translucent 3D surface. */
+  showContourFloor?: boolean;
   onDropAt: (x: number, y: number) => void;
 }
 
@@ -28,6 +30,10 @@ interface ProjectedVertex {
   dx: number;
   dy: number;
 }
+
+/** World-space height of the contour floor, just below the lowest possible surface point. */
+const FLOOR_WZ = -0.64;
+const FLOOR_CONTOUR_LEVELS = 14;
 
 function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v;
@@ -76,6 +82,7 @@ export function Landscape3DCanvas({
   surface,
   racers,
   creatorConfig,
+  showContourFloor = false,
   onDropAt,
 }: Landscape3DCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -100,8 +107,8 @@ export function Landscape3DCanvas({
   const hitRadiusRef = useRef(24);
   const renderTriggerRef = useRef<() => void>(() => {});
 
-  const stateRef = useRef({ landscapeId, surface, racers, creatorConfig });
-  stateRef.current = { landscapeId, surface, racers, creatorConfig };
+  const stateRef = useRef({ landscapeId, surface, racers, creatorConfig, showContourFloor });
+  stateRef.current = { landscapeId, surface, racers, creatorConfig, showContourFloor };
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -146,8 +153,13 @@ export function Landscape3DCanvas({
       ctx.fillStyle = glow;
       ctx.fillRect(0, 0, width, height);
 
-      const { landscapeId: lId, surface: surf, racers: currentRacers, creatorConfig: cCfg } =
-        stateRef.current;
+      const {
+        landscapeId: lId,
+        surface: surf,
+        racers: currentRacers,
+        creatorConfig: cCfg,
+        showContourFloor: contourFloor,
+      } = stateRef.current;
       const meta = LANDSCAPE_META[lId];
       const { yaw, pitch } = cameraRef.current;
 
@@ -177,11 +189,12 @@ export function Landscape3DCanvas({
         dy: number,
         dz: number,
         zLift = 0,
+        fixedWz: number | null = null,
       ): { sx: number; sy: number; depth: number; wx: number; wy: number; wz: number; hNorm: number } => {
         const wx = ((dx - surf.minX) / spanX - 0.5) * 2.4;
         const wy = ((dy - surf.minY) / spanY - 0.5) * 2.4;
         const hNorm = normalizeZ(dz);
-        const wz = (hNorm - 0.38) * 1.35 + zLift;
+        const wz = fixedWz !== null ? fixedWz : (hNorm - 0.38) * 1.35 + zLift;
 
         // Rotate around Z (yaw), then tilt by pitch
         const rx = wx * cosY - wy * sinY;
@@ -284,6 +297,53 @@ export function Landscape3DCanvas({
 
       quads.sort((a, b) => b.depth - a.depth);
 
+      // 2D contour floor: the same height map flattened onto a plane under the (then translucent) surface.
+      if (contourFloor) {
+        const floor: ProjectedVertex[][] = [];
+        for (let row = 0; row < res; row++) {
+          const dy = surf.minY + (spanY * row) / (res - 1);
+          const line: ProjectedVertex[] = [];
+          for (let col = 0; col < res; col++) {
+            const dx = surf.minX + (spanX * col) / (res - 1);
+            line.push({ ...projectPoint(dx, dy, surf.heights[row][col], 0, FLOOR_WZ), dx, dy });
+          }
+          floor.push(line);
+        }
+        for (let row = 0; row < res - 1; row++) {
+          for (let col = 0; col < res - 1; col++) {
+            const a = floor[row][col];
+            const b = floor[row][col + 1];
+            const c = floor[row + 1][col + 1];
+            const d = floor[row + 1][col];
+            const hMin = Math.min(a.hNorm, b.hNorm, c.hNorm, d.hNorm);
+            const hMax = Math.max(a.hNorm, b.hNorm, c.hNorm, d.hNorm);
+            ctx.beginPath();
+            ctx.moveTo(a.sx, a.sy);
+            ctx.lineTo(b.sx, b.sy);
+            ctx.lineTo(c.sx, c.sy);
+            ctx.lineTo(d.sx, d.sy);
+            ctx.closePath();
+            ctx.fillStyle = heightToColor((a.hNorm + b.hNorm + c.hNorm + d.hNorm) * 0.25, 0.5);
+            ctx.fill();
+            if (Math.floor(hMin * FLOOR_CONTOUR_LEVELS) !== Math.floor(hMax * FLOOR_CONTOUR_LEVELS)) {
+              ctx.strokeStyle = 'rgba(224, 242, 254, 0.55)';
+              ctx.lineWidth = 0.8;
+              ctx.stroke();
+            }
+          }
+        }
+        ctx.beginPath();
+        ctx.moveTo(floor[0][0].sx, floor[0][0].sy);
+        ctx.lineTo(floor[0][res - 1].sx, floor[0][res - 1].sy);
+        ctx.lineTo(floor[res - 1][res - 1].sx, floor[res - 1][res - 1].sy);
+        ctx.lineTo(floor[res - 1][0].sx, floor[res - 1][0].sy);
+        ctx.closePath();
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.6)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      }
+
+      ctx.globalAlpha = contourFloor ? 0.4 : 1;
       for (const q of quads) {
         ctx.beginPath();
         ctx.moveTo(q.v00.sx, q.v00.sy);
@@ -303,6 +363,45 @@ export function Landscape3DCanvas({
           ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
           ctx.lineWidth = 0.55;
           ctx.stroke();
+        }
+      }
+      ctx.globalAlpha = 1;
+
+      // Floor projection of every trajectory plus its current position and the known minima
+      if (contourFloor) {
+        for (const m of meta.minima) {
+          if (m.x < surf.minX || m.x > surf.maxX || m.y < surf.minY || m.y > surf.maxY) continue;
+          const pf = projectPoint(m.x, m.y, 0, 0, FLOOR_WZ);
+          ctx.beginPath();
+          ctx.arc(pf.sx, pf.sy, 4.5, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(52, 211, 153, 0.8)';
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+        }
+        for (const racer of currentRacers) {
+          if (racer.trail.length < 2) continue;
+          ctx.save();
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          racer.trail.forEach((pt, i) => {
+            const pf = projectPoint(pt.x, pt.y, pt.z, 0, FLOOR_WZ);
+            if (i === 0) ctx.moveTo(pf.sx, pf.sy);
+            else ctx.lineTo(pf.sx, pf.sy);
+          });
+          ctx.strokeStyle = racer.color;
+          ctx.globalAlpha = 0.95;
+          ctx.lineWidth = 1.8;
+          ctx.stroke();
+          const head = projectPoint(racer.x, racer.y, racer.z, 0, FLOOR_WZ);
+          ctx.beginPath();
+          ctx.arc(head.sx, head.sy, 3.6, 0, Math.PI * 2);
+          ctx.fillStyle = racer.color;
+          ctx.fill();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+          ctx.restore();
         }
       }
 
@@ -433,7 +532,7 @@ export function Landscape3DCanvas({
       const maxStep = currentRacers.reduce((m, r) => Math.max(m, r.step), 0);
       drawCreatorCanvasChrome(ctx, width, height, cCfg, {
         labTitle: '3D Loss Race',
-        subtitle: `${meta.name} · Drag to Orbit · Click to Drop`,
+        subtitle: `${meta.name} · ${contourFloor ? 'Contour Floor' : 'Drag to Orbit'} · Click to Drop`,
         formula: `∇L(θ) · ${meta.formula}`,
         accentColor: '#fbbf24',
         metrics: [`Step ${maxStep}`, `${currentRacers.length} Racers`],
@@ -475,7 +574,7 @@ export function Landscape3DCanvas({
   // Data changes only schedule a redraw; the ResizeObserver above is never torn down by training ticks.
   useEffect(() => {
     renderTriggerRef.current();
-  }, [landscapeId, surface, racers, creatorConfig]);
+  }, [landscapeId, surface, racers, creatorConfig, showContourFloor]);
 
   const handleClickDrop = (clientX: number, clientY: number) => {
     const canvas = canvasRef.current;

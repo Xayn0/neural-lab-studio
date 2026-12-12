@@ -11,16 +11,17 @@ Interactive 60fps AI & deep-learning visualizer (Web PWA + Android APK) with a b
 
 ## Companion apps
 
+- **MuJoCo 3D** — train a 3D robot with reinforcement learning in the browser: <https://xayn0.github.io/mujoco-rl-3d/>
 - **PocketPlay OS** — an offline-first pocket arcade of AI-made mini games: <https://xayn0.github.io/pocketplay-os/>
 - **EvoBot Studio** — evolve walking robots with neuroevolution in the browser: <https://xayn0.github.io/evobot-studio/>
 
-## The three labs
+## The six labs
 
 ### 1. Backprop & Decision Boundary Arena
 
-A real reverse-mode autograd MLP learns 2D classification datasets live (XOR, spirals, rings, moons, or your own custom points). The decision boundary is repainted every frame, gradient flow is animated along the network edges, and each neuron's feature plane can be inspected.
+A real reverse-mode autograd MLP learns 2D classification datasets live (8 datasets: spirals, rings, XOR, moons, checkerboard, Gaussian clusters, sine divide, or your own custom points). The decision boundary is repainted every frame, gradient flow is animated along the network edges, and each neuron's feature plane can be inspected.
 
-For layer `l` with weights `W^(l)`, biases `b^(l)` and activation `σ` (tanh, ReLU, Swish or GELU):
+For layer `l` with weights `W^(l)`, biases `b^(l)` and activation `σ` (tanh, ReLU, Leaky ReLU, Swish or GELU):
 
 ```
 z^(l) = W^(l) a^(l-1) + b^(l)          a^(l) = σ(z^(l))
@@ -39,11 +40,13 @@ Gradients propagate backwards with the chain rule (every activation has an exact
 ∂L/∂W^(l) = δ^(l) a^(l-1)ᵀ        ∂L/∂b^(l) = δ^(l)
 ```
 
+Six optimizers (SGD, Momentum, Nesterov, RMSProp, Adam, AdamW), an **L2 regularization** slider and four one-click **story presets** (`Underfitting [2]`, `Clean Fit [8,8]`, `Overfitting [16,16]`, `Deep Tanh [8,8,8]`) make bias/variance and vanishing gradients tangible. A live **per-layer gradient-flow bar** shows the RMS of `∂L/∂W` for every weight matrix and flags *vanishing*, *healthy* or *exploding* flow.
+
 Gradients pass through a smooth C¹ soft-clip (identity below a knee, tanh shoulder above) so absurd learning rates can never overflow the activations. **+50 Epochs** fast-forwards training deterministically from a seeded PRNG.
 
 ### 2. 3D Gradient Descent Optimizer Race
 
-SGD, Momentum, RMSProp and Adam start from the same point and race down the same analytic surface. All five landscapes are closed-form `f(x, y)` with exact gradients, rendered as a 3D mesh with each racer's trail:
+SGD, Momentum, Nesterov, RMSProp, Adam and AdamW start from the same point and race down the same analytic surface. All eight landscapes are closed-form `f(x, y)` with exact gradients, rendered as a 3D mesh with each racer's trail:
 
 | Landscape | Formula | What it punishes |
 |---|---|---|
@@ -52,16 +55,23 @@ SGD, Momentum, RMSProp and Adam start from the same point and race down the same
 | Beale Plateau | `0.02 ln(1 + Σᵢ (cᵢ − x + x·yⁱ)²)` | Vanishing gradients |
 | Himmelblau Four Basins | `((x² + y − 11)² + (x + y² − 7)²) / 40` | Choice of basin |
 | Rastrigin Egg Carton | `(4.4 + x² − 2.2cos 2πx + y² − 2.2cos 2πy) / 10` | Local minima |
+| Ackley Spiky Bowl | `0.2[20(1 − e^(−0.2√((x²+y²)/2))) + e − e^((cos 2πx + cos 2πy)/2)]` | Flat plateaus with spikes |
+| Styblinski–Tang Four Valleys | `(Σ x⁴ − 16x² + 5x) / 80` | One global valley among decoys |
+| Double-Well Barrier | `¼(x² − 1)² + 0.15y² + 0.1x` | Shallow decoy minimum |
 
 Update rules (`g = ∇f`, optional shared gradient noise so runs stay comparable):
 
 ```
 SGD        θ ← θ − η g
 Momentum   v ← μ v − η g;            θ ← θ + v
+Nesterov   v ← μ v − η ∇f(θ + μ v);  θ ← θ + v
 RMSProp    s ← ρ s + (1 − ρ) g²;   θ ← θ − η g / (√s + ε)
 Adam       m ← β₁ m + (1 − β₁) g;  n ← β₂ n + (1 − β₂) g²
            θ ← θ − η (m / (1 − β₁ᵗ)) / (√(n / (1 − β₂ᵗ)) + ε)
+AdamW      Adam step plus decoupled weight decay  θ ← θ − η λ θ
 ```
+
+A **learning-rate schedule** (`constant`, `cosine`, `warmup-cosine`) scales `η` per step, a **Contour Floor** toggle projects a 2D height map and every trajectory under the translucent 3D surface, and four story presets (`Saddle Escape`, `Banana Valley`, `Local Minima Trap`, `LR Divergence`) set up classic optimizer stories in one tap.
 
 The leaderboard ranks the racers live as they descend.
 
@@ -79,7 +89,46 @@ out_i^(h) = Σ_j A_ij^(h) V_j
 - `τ` is the **temperature** (0.1 – 3.0): low values sharpen attention, high values flatten it toward uniform.
 - `M^causal` is `−∞` for `j > i` when the **causal mask** is on (GPT-style: tokens can't see the future) and `0` otherwise.
 - Each row's Shannon entropy `H = −Σ_j A_ij log₂ A_ij` is shown so you can see which tokens attend sharply and which are diffuse.
-- Presets include **Winograd coreference** sentences (fragile vs. tripped), the transformer paper, a backprop sentence, a physics-walker sentence and a code snippet.
+- Twelve presets: **Winograd coreference** (fragile vs. tripped), the transformer paper, a backprop sentence, a physics-walker sentence, a code snippet, plus Python bug tracing, negation scope, a garden-path sentence, multi-hop logic, math chain-of-thought and translation alignment.
+- A **Matrix / Arcs / Split** toggle switches between the N×N heatmap, the token arc graph, or both.
+
+### 4. Convolution Kernel Lab
+
+Pure deterministic CNN building blocks on a 28×28 grid: valid 3×3 cross-correlation → ReLU → 2×2 max-pool (28 → 26 → 13).
+
+```
+O(r, c) = Σᵢ Σⱼ I(r + i, c + j) · K(i, j)        ReLU(x) = max(0, x)        pool = max over each 2×2 block
+```
+
+A glowing 3×3 spotlight sweeps the input while the canvas shows the live dot-product (`patch ⊙ kernel = products`, `Σ I·K`), and the feature map, ReLU and max-pool panels fill in at display refresh rate. Six built-in patterns (Digit 8, Digit 3, Robot Face, Checkerboard, Concentric Rings and a **paintable custom grid** you draw on directly) and ten kernels (Sobel X/Y, Edge Magnitude, Laplacian, Sharpen, Gaussian Blur, Emboss, Diagonal Gabor, Box Blur and an editable 3×3 matrix).
+
+### 5. Diffusion & Flow Matching Lab
+
+Real 2D score-based generation with **560 glowing particles** on six target manifolds (Swiss Roll, Heart, 8-Gaussians Ring, Two Moons, Starburst, DNA Helix). Each target is an exact Gaussian mixture, so the score of every noised marginal is available in closed form (`t = 0` is data, `t = 1` is noise):
+
+```
+p_t = Σₖ (1/K) N(α_t μₖ, (α_t² sₖ² + σ_t²) I)        ∇ₓ log p_t(x) = Σₖ rₖ(x) (α_t μₖ − x) / (α_t² sₖ² + σ_t²)
+```
+
+- **DDPM** — stochastic reverse VP-SDE (Euler–Maruyama, Langevin-style noise injection).
+- **DDIM** — deterministic probability-flow ODE (`η = 0`).
+- **Flow Matching** — straight paths `xₜ = (1 − t)x₀ + tε` integrated with the exact marginal velocity `E[ε − x₀ | xₜ]`.
+
+Scrub the noise schedule `t ∈ [0, 1]`, flip between **Forward Noise** and **Reverse Denoise**, overlay the **score / velocity field arrows**, or hit **Noise → Art** for a one-tap timelapse.
+
+### 6. Q-Learning Arena
+
+Deterministic tabular reinforcement learning with **Q-Learning**, **SARSA** and **Expected SARSA** (seeded ε-greedy):
+
+```
+Q-Learning       Q(s,a) ← Q + α[r + γ maxₐ′ Q(s′,a′) − Q]
+SARSA            Q(s,a) ← Q + α[r + γ Q(s′,a′) − Q]
+Expected SARSA   Q(s,a) ← Q + α[r + γ Σₐ′ π(a′|s′) Q(s′,a′) − Q]
+```
+
+Five arenas (Cliff Walking, Four Rooms, Lava Bridge, Treasure Maze, Windy Grid) with **click-to-paint walls, lava, goals and start**. Every cell shows four Q-value triangles and a glowing greedy-policy arrow; the agent leaves an animated trail, a live episode-return sparkline tracks learning, and sliders set `α`, `γ` and `ε`. **+100 Episodes** is a turbo burst.
+
+On Cliff Walking, Q-Learning learns the shortest edge-hugging 13-step route while SARSA keeps a safer distance from the lava.
 
 ## Creator Studio
 
@@ -101,7 +150,7 @@ Requires Node.js 22+.
 npm ci                # install exact dependencies
 npm run dev           # Vite dev server
 npm run typecheck     # tsc --noEmit
-npm test              # Vitest: autograd, optimizers, attention
+npm test              # Vitest: autograd, optimizers, attention, convolution, diffusion, Q-learning, App
 npm run build         # tsc -b && vite build -> dist/
 npm run preview       # serve dist/ locally
 ```

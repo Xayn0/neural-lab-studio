@@ -125,10 +125,17 @@ export function AttentionCanvas({
       const sidePad = compact ? 10 : 18;
       const contentH = Math.max(180, height - topReserve - bottomReserve);
 
-      // Upper 38% for Token Pills + Bezier Attention Arcs, Lower 62% for N x N Heatmap
-      const arcSectionH = Math.max(82, Math.min(165, contentH * 0.37));
+      const mode = cfg.viewMode ?? 'split';
       const pillY = topReserve + 8;
       const pillH = compact ? 22 : 25;
+      // Split: upper 38% for Token Pills + Bezier Attention Arcs, lower 62% for the N x N heatmap.
+      // Arc Graph claims the whole stage; Matrix keeps only the pill strip above the heatmap.
+      const arcSectionH =
+        mode === 'arcs'
+          ? Math.max(120, contentH - 4)
+          : mode === 'matrix'
+            ? pillH + 14
+            : Math.max(82, Math.min(165, contentH * 0.37));
       const pillAreaW = Math.max(120, width - sidePad * 2);
       const slotW = pillAreaW / Math.max(1, n);
       const pillGap = n > 14 ? 2 : 4;
@@ -153,8 +160,33 @@ export function AttentionCanvas({
       const rowWeights = weights[safeQ] ?? [];
       const srcBox = boxes[safeQ];
 
+      // Arc Graph view: faint full attention graph of every other query behind the focused token's arcs
+      if (mode === 'arcs') {
+        const bgDrop = Math.max(36, arcSectionH - pillH - 18);
+        ctx.save();
+        ctx.lineWidth = 0.8;
+        for (let i = 0; i < n; i++) {
+          if (i === safeQ) continue;
+          const from = boxes[i];
+          for (let j = 0; j < n; j++) {
+            if (j === i || (cfg.causalMask && j > i)) continue;
+            const w = weights[i]?.[j] ?? 0;
+            if (w < 0.12) continue;
+            const to = boxes[j];
+            const dist = Math.abs(j - i) / Math.max(1, n - 1);
+            const ctrlY = from.cy + (14 + Math.pow(dist, 0.72) * (bgDrop - 14)) * 1.35;
+            ctx.beginPath();
+            ctx.moveTo(from.cx, from.cy);
+            ctx.quadraticCurveTo((from.cx + to.cx) * 0.5, ctrlY, to.cx, to.cy);
+            ctx.strokeStyle = `rgba(${ar}, ${ag}, ${ab}, ${(0.08 + w * 0.32).toFixed(3)})`;
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
+
       // Draw luminous Bezier Attention Arcs curving below the token pill strip
-      if (srcBox) {
+      if (srcBox && mode !== 'matrix') {
         const maxArcDrop = Math.max(36, arcSectionH - pillH - 18);
         const pulseT = (timeMs * 0.00085) % 1;
 
@@ -267,7 +299,10 @@ export function AttentionCanvas({
         ctx.restore();
       }
 
-      // Draw Lower N x N Scaled Dot-Product Heatmap Matrix
+      // Draw Lower N x N Scaled Dot-Product Heatmap Matrix (hidden in the Arc Graph view)
+      if (mode === 'arcs') {
+        matrixBoundsRef.current = { x: 0, y: 0, size: 0, n };
+      } else {
       const matrixTop = topReserve + arcSectionH + 10;
       const axisLeftPad = compact ? 42 : 66;
       const axisTopPad = compact ? 18 : 22;
@@ -354,6 +389,7 @@ export function AttentionCanvas({
       }
 
       ctx.restore();
+      }
 
       const focusToken = tokens[safeQ] ?? '';
       const headLabel = activeHeadMeta
@@ -361,7 +397,9 @@ export function AttentionCanvas({
         : 'All 4 Heads Mean';
       drawCreatorCanvasChrome(ctx, width, height, cCfg, {
         labTitle: 'Transformer Attention',
-        subtitle: `${headLabel} · Focus "${focusToken}" · ${cfg.causalMask ? 'Causal' : 'Bidirectional'}`,
+        subtitle: `${headLabel} · Focus "${focusToken}" · ${cfg.causalMask ? 'Causal' : 'Bidirectional'} · ${
+          mode === 'matrix' ? 'Matrix' : mode === 'arcs' ? 'Arc Graph' : 'Split'
+        }`,
         formula: `softmax(QKᵀ / τ√dₖ)  τ=${cfg.temperature.toFixed(2)}`,
         accentColor: accentHex,
         metrics: [`N=${n}`, `dₖ=${res.dHead}`],

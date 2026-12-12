@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Lock, Sparkles, Unlock } from 'lucide-react';
+import { Columns2, Grid3x3, Lock, Share2, Sparkles, Unlock } from 'lucide-react';
 import {
   ATTENTION_HEADS,
   ATTENTION_PRESETS,
@@ -12,10 +12,22 @@ import {
   DEFAULT_ATTENTION_CONFIG,
   type AttentionConfig,
   type AttentionPreset,
+  type AttentionViewMode,
   type CreatorStudioConfig,
 } from '../types/lab';
 import { sfx } from '../audio/sfx';
 import { AttentionCanvas } from './AttentionCanvas';
+
+const VIEW_MODES: Array<{
+  id: AttentionViewMode;
+  label: string;
+  title: string;
+  icon: typeof Grid3x3;
+}> = [
+  { id: 'matrix', label: 'Matrix', title: 'N×N attention heatmap', icon: Grid3x3 },
+  { id: 'arcs', label: 'Arcs', title: 'Token arc graph', icon: Share2 },
+  { id: 'split', label: 'Split', title: 'Arcs above, heatmap below', icon: Columns2 },
+];
 
 export interface AttentionLabProps {
   canvasRef: React.RefObject<HTMLCanvasElement | null>;
@@ -142,6 +154,37 @@ export function AttentionLab({ canvasRef, creatorConfig }: AttentionLabProps) {
               )}
               <span>Causal Mask</span>
             </button>
+
+            <div
+              role="group"
+              aria-label="Attention view"
+              className="inline-flex items-center gap-0.5 rounded-xl bg-slate-950/85 p-0.5 border border-slate-800/90 shrink-0"
+            >
+              {VIEW_MODES.map((mode) => {
+                const active = config.viewMode === mode.id;
+                return (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    data-testid={`view-mode-${mode.id}`}
+                    aria-pressed={active}
+                    title={mode.title}
+                    onClick={() => {
+                      sfx.playClick();
+                      setConfig((prev) => ({ ...prev, viewMode: mode.id }));
+                    }}
+                    className={`inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold border transition ${
+                      active
+                        ? 'bg-cyan-500/20 text-cyan-100 border-cyan-400/50'
+                        : 'text-slate-400 border-transparent hover:text-slate-200'
+                    }`}
+                  >
+                    <mode.icon className="w-3 h-3 shrink-0" />
+                    <span>{mode.label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* Accessible HTML Token Pill Strip */}
