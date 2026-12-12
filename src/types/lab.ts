@@ -231,6 +231,14 @@ export interface AttentionHeadMeta {
 export type AttentionViewMode = 'matrix' | 'arcs' | 'split';
 
 /**
+ * Where the attention lab's embeddings and Q/K/V projections come from.
+ *  - 'handcrafted': hand-written word-list features and hand-set Q/K (not learned).
+ *  - 'random': random embeddings and Gaussian Q/K/V (untrained baseline).
+ *  - 'trained': a tiny attention model trained in the browser on a synthetic toy task.
+ */
+export type AttentionWeightSource = 'handcrafted' | 'random' | 'trained';
+
+/**
  * User configuration for computing scaled dot-product multi-head attention.
  */
 export interface AttentionConfig {
@@ -241,6 +249,10 @@ export interface AttentionConfig {
   selectedTokenIndex: number | null;
   /** Rendering mode of the attention canvas; omitted means 'split'. */
   viewMode?: AttentionViewMode;
+  /** Sentence-mode weight source; omitted means 'handcrafted'. */
+  weightSource?: Exclude<AttentionWeightSource, 'trained'>;
+  /** Seed for the 'random' weight source. */
+  randomSeed?: number;
 }
 
 /**
@@ -251,6 +263,8 @@ export interface AttentionHeadResult {
   scores: number[][];
   weights: number[][];
   entropies: number[];
+  /** out_i = Σ_j A_ij V_j, present only when the head has a value projection. */
+  outputs?: number[][];
 }
 
 /**
@@ -263,6 +277,7 @@ export interface AttentionResult {
   averageEntropies: number[];
   dModel: number;
   dHead: number;
+  weightSource: AttentionWeightSource;
 }
 
 /**
