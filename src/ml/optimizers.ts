@@ -1,6 +1,7 @@
 import type {
   LandscapeConfig,
   LandscapeId,
+  LrScheduleId,
   OptimizerId,
   OptimizerRacerState,
   RacerTrailPoint,
@@ -11,11 +12,48 @@ import { LANDSCAPE_META, evaluateLandscape, sampleSurfaceGrid } from './landscap
 export const RACER_META: Record<OptimizerId, { label: string; color: string }> = {
   sgd: { label: 'SGD', color: '#fb7185' },
   momentum: { label: 'Momentum', color: '#fbbf24' },
+  nesterov: { label: 'Nesterov', color: '#f97316' },
   rmsprop: { label: 'RMSProp', color: '#a78bfa' },
   adam: { label: 'Adam', color: '#22d3ee' },
+  adamw: { label: 'AdamW', color: '#e879f9' },
 };
 
-const OPTIMIZER_ORDER: OptimizerId[] = ['sgd', 'momentum', 'rmsprop', 'adam'];
+export const OPTIMIZER_ORDER: readonly OptimizerId[] = [
+  'sgd',
+  'momentum',
+  'nesterov',
+  'rmsprop',
+  'adam',
+  'adamw',
+];
+
+/** Number of race steps over which cosine schedules anneal the learning rate to its floor. */
+export const SCHEDULE_HORIZON = 260;
+const WARMUP_STEPS = 24;
+const SCHEDULE_FLOOR = 0.02;
+/** Decoupled weight decay of the AdamW racer (pulls toward the origin of the landscape). */
+const ADAMW_WEIGHT_DECAY = 0.1;
+const LR_SCHEDULES: readonly LrScheduleId[] = ['constant', 'cosine', 'warmup-cosine'];
+
+/**
+ * Multiplier applied to the base learning rate at 1-indexed race step `step`.
+ * constant: 1. cosine: half-cosine anneal down to 2%. warmup-cosine: linear ramp, then the same anneal.
+ */
+export function lrScheduleMultiplier(
+  schedule: LrScheduleId,
+  step: number,
+  horizon = SCHEDULE_HORIZON,
+): number {
+  if (schedule === 'constant') return 1;
+  const total = Math.max(2, horizon);
+  const t = Math.max(0, step);
+  if (schedule === 'warmup-cosine' && t < WARMUP_STEPS) {
+    return Math.max(SCHEDULE_FLOOR, t / WARMUP_STEPS);
+  }
+  const start = schedule === 'warmup-cosine' ? WARMUP_STEPS : 0;
+  const progress = clamp((t - start) / Math.max(1, total - start), 0, 1);
+  return SCHEDULE_FLOOR + (1 - SCHEDULE_FLOOR) * 0.5 * (1 + Math.cos(Math.PI * progress));
+}
 const MAX_TRAIL = 240;
 const CONVERGE_GRAD = 1e-3;
 const EPS = 1e-8;
@@ -31,6 +69,9 @@ const NOISE_SCALE: Record<LandscapeId, number> = {
   beale: 0.05,
   himmelblau: 0.5,
   rastrigin: 0.5,
+  ackley: 0.3,
+  styblinski: 0.3,
+  'double-well': 1,
 };
 
 function mulberry32(seed: number): () => number {
@@ -73,7 +114,7 @@ interface RacerInternal {
 }
 
 /**
- * Runs SGD, Momentum, RMSProp and Adam simultaneously from one start point on one analytical landscape,
+ * Runs SGD, Momentum, Nesterov, RMSProp, Adam and AdamW simultaneously from one start point on one analytical landscape,
  * feeding every optimizer the identical deterministic gradient noise at each step.
  */
 export class OptimizerRaceEngine {
@@ -156,6 +197,7 @@ export class OptimizerRaceEngine {
       learningRate: Math.max(0, finiteOr(config.learningRate, 0.04)),
       momentum: clamp(finiteOr(config.momentum, 0.88), 0, 0.999),
       noiseSigma: Math.max(0, finiteOr(config.noiseSigma, 0)),
+      lrSchedule: LR_SCHEDULES.includes(config.lrSchedule) ? config.lrSchedule : 'constant',
       enabledRacers: { ...config.enabledRacers },
       startX: clamp(finiteOr(config.startX, meta.defaultStart.x), d.minX, d.maxX),
       startY: clamp(finiteOr(config.startY, meta.defaultStart.y), d.minY, d.maxY),
@@ -205,7 +247,7 @@ export class OptimizerRaceEngine {
   }
 
   private stepOnce(): void {
-    const { landscape, learningRate, momentum, noiseSigma } = this.config;
+    const { landscape, momentum, noiseSigma, lrSchedule } = this.config;
     const d = LANDSCAPE_META[landscape].domain;
     const maxDx = MAX_STEP_FRACTION * (d.maxX - d.minX);
     const maxDy = MAX_STEP_FRACTION * (d.maxY - d.minY);
@@ -216,6 +258,7 @@ export class OptimizerRaceEngine {
     const noiseY = noiseAmp > 0 ? this.gaussian() * noiseAmp : 0;
     this.stepCount += 1;
     const t = this.stepCount;
+    const learningRate = this.config.learningRate * lrScheduleMultiplier(lrSchedule, t);
 
     for (const r of this.racers) {
       if (!this.config.enabledRacers[r.id]) continue;
@@ -237,6 +280,15 @@ export class OptimizerRaceEngine {
           dx = r.vx;
           dy = r.vy;
           break;
+        case 'nesterov': {
+          // Gradient is evaluated at the look-ahead point x + beta*v, then the velocity absorbs it.
+          const ahead = evaluateLandscape(landscape, r.x + momentum * r.vx, r.y + momentum * r.vy);
+          r.vx = clamp(momentum * r.vx - learningRate * (ahead.gx + noiseX), -maxDx, maxDx);
+          r.vy = clamp(momentum * r.vy - learningRate * (ahead.gy + noiseY), -maxDy, maxDy);
+          dx = r.vx;
+          dy = r.vy;
+          break;
+        }
         case 'rmsprop': {
           r.sx = 0.99 * r.sx + 0.01 * gx * gx;
           r.sy = 0.99 * r.sy + 0.01 * gy * gy;
@@ -245,7 +297,8 @@ export class OptimizerRaceEngine {
           dy = (-lr * gy) / (Math.sqrt(r.sy) + EPS);
           break;
         }
-        case 'adam': {
+        case 'adam':
+        case 'adamw': {
           r.mx = 0.9 * r.mx + 0.1 * gx;
           r.my = 0.9 * r.my + 0.1 * gy;
           r.nx = 0.999 * r.nx + 0.001 * gx * gx;
@@ -255,6 +308,10 @@ export class OptimizerRaceEngine {
           const lr = learningRate * ADAM_LR_SCALE;
           dx = (-lr * (r.mx / c1)) / (Math.sqrt(r.nx / c2) + EPS);
           dy = (-lr * (r.my / c1)) / (Math.sqrt(r.ny / c2) + EPS);
+          if (r.id === 'adamw') {
+            dx -= lr * ADAMW_WEIGHT_DECAY * r.x;
+            dy -= lr * ADAMW_WEIGHT_DECAY * r.y;
+          }
           break;
         }
       }

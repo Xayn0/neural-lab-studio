@@ -120,6 +120,66 @@ function moons(count: number, noise: number, rng: Rng): DataPoint[] {
   return out;
 }
 
+function checkerboard(count: number, noise: number, rng: Rng): DataPoint[] {
+  const out: DataPoint[] = [];
+  const jitter = noise * 0.08;
+  const cells = 3;
+  const parity = (v: number) => Math.min(cells - 1, Math.floor(((v + 1) / 2) * cells));
+  classSizes(count).forEach((size, label) => {
+    for (let i = 0; i < size; i++) {
+      // Rejection-sample uniform points until they land in a cell of the requested class parity.
+      let x = 0;
+      let y = 0;
+      for (let attempt = 0; attempt < 64; attempt++) {
+        x = rng.range(-0.98, 0.98);
+        y = rng.range(-0.98, 0.98);
+        if ((parity(x) + parity(y)) % 2 === label) break;
+      }
+      out.push(point(x + rng.gaussian() * jitter, y + rng.gaussian() * jitter, label as 0 | 1));
+    }
+  });
+  return out;
+}
+
+const CLUSTER_CENTERS: ReadonlyArray<{ x: number; y: number; label: 0 | 1 }> = [
+  { x: -0.55, y: -0.5, label: 0 },
+  { x: 0.05, y: 0.62, label: 0 },
+  { x: 0.58, y: -0.18, label: 1 },
+  { x: -0.5, y: 0.2, label: 1 },
+];
+
+function clusters(count: number, noise: number, rng: Rng): DataPoint[] {
+  const out: DataPoint[] = [];
+  const spread = 0.1 + noise * 0.35;
+  classSizes(count).forEach((size, label) => {
+    const centers = CLUSTER_CENTERS.filter((c) => c.label === label);
+    for (let i = 0; i < size; i++) {
+      const c = centers[i % centers.length];
+      out.push(point(c.x + rng.gaussian() * spread, c.y + rng.gaussian() * spread, label as 0 | 1));
+    }
+  });
+  return out;
+}
+
+/** Decision curve of the 'sine' dataset: y = 0.5·sin(1.5πx). */
+function sineCurve(x: number): number {
+  return 0.5 * Math.sin(1.5 * Math.PI * x);
+}
+
+function sine(count: number, noise: number, rng: Rng): DataPoint[] {
+  const out: DataPoint[] = [];
+  const jitter = noise * 0.12;
+  classSizes(count).forEach((size, label) => {
+    for (let i = 0; i < size; i++) {
+      const x = rng.range(-1, 1);
+      const gap = rng.range(0.07, 1.0);
+      const y = label === 1 ? sineCurve(x) + gap : sineCurve(x) - gap;
+      out.push(point(x + rng.gaussian() * jitter, y + rng.gaussian() * jitter, label as 0 | 1));
+    }
+  });
+  return out;
+}
+
 /**
  * Generates a deterministic, class-balanced 2D binary classification dataset
  * normalized within [-1, 1] x [-1, 1].
@@ -144,6 +204,12 @@ export function generateDataset(
       return shuffleInPlace(xor(n, sigma, rng), rng);
     case 'moons':
       return shuffleInPlace(moons(n, sigma, rng), rng);
+    case 'checkerboard':
+      return shuffleInPlace(checkerboard(n, sigma, rng), rng);
+    case 'clusters':
+      return shuffleInPlace(clusters(n, sigma, rng), rng);
+    case 'sine':
+      return shuffleInPlace(sine(n, sigma, rng), rng);
     case 'custom':
       return CUSTOM_SEED.slice(0, Math.min(n, CUSTOM_SEED.length)).map((p) => ({ ...p }));
     default:

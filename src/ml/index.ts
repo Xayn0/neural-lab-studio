@@ -1,17 +1,34 @@
 export { createRng, type Rng } from './prng';
 export { generateDataset } from './datasets';
 export {
+  BACKPROP_STORY_EPOCHS,
+  BACKPROP_STORY_PRESETS,
+  type BackpropStoryPreset,
+} from './stories';
+export {
   BackpropMlp,
   GRID_EXTENT,
+  classifyGradientFlow,
+  layerGradientStats,
+  type GradientFlowVerdict,
+  type LayerGradientStat,
   type LossAndGrads,
   type MlpParameters,
 } from './mlp';
 export {
   LANDSCAPE_META,
+  LANDSCAPE_STORY_PRESETS,
   evaluateLandscape,
   sampleSurfaceGrid,
+  type LandscapeStoryPreset,
 } from './landscapes';
-export { OptimizerRaceEngine, RACER_META } from './optimizers';
+export {
+  OPTIMIZER_ORDER,
+  OptimizerRaceEngine,
+  RACER_META,
+  SCHEDULE_HORIZON,
+  lrScheduleMultiplier,
+} from './optimizers';
 export {
   ATTENTION_HEADS,
   ATTENTION_PRESETS,
@@ -23,3 +40,65 @@ export {
   computeMultiHeadAttention,
   tokenizeSentence,
 } from './attention';
+export {
+  GRID_SIZE as CONV_GRID_SIZE,
+  KERNEL_META,
+  KERNEL_ORDER,
+  PATTERN_META,
+  applyRelu,
+  convOutputSize,
+  convolve2d,
+  evaluateWindow,
+  generatePattern,
+  maxPool2x2,
+  poolOutputSize,
+  resolveKernel,
+  runConvolutionPipeline,
+  type ConvolutionResult,
+  type KernelId,
+  type KernelSpec,
+  type PatternId,
+  type WindowEvaluation,
+} from './convolution';
+export {
+  DEFAULT_DIFFUSION_SEED,
+  DEFAULT_STEPS as DIFFUSION_STEPS,
+  DiffusionEngine,
+  PARTICLE_COUNT,
+  SAMPLER_META,
+  TARGET_META,
+  VIEW_EXTENT,
+  buildTarget,
+  flowVelocity,
+  integrateReverse,
+  meanNearestCenterDistance,
+  mixtureLogDensity,
+  mixtureScore,
+  noiseSchedule,
+  type FieldArrow,
+  type SamplerId,
+  type TargetId,
+} from './diffusion';
+export {
+  ACTION_ARROWS,
+  ACTION_DELTAS,
+  ALGO_META,
+  ARENA_ORDER,
+  DEFAULT_QL_PARAMS,
+  GOAL_REWARD,
+  LAVA_REWARD,
+  QLearningEngine,
+  STEP_REWARD,
+  cloneArena,
+  createArena,
+  shortestPathLength,
+  type Action,
+  type AlgoId,
+  type Arena,
+  type ArenaId,
+  type CellType,
+  type EpisodeOutcome,
+  type GreedyPath,
+  type PaintTool,
+  type QStats,
+} from './qlearning';

@@ -1,22 +1,36 @@
 /**
  * Primary interactive laboratories in NeuralLab Studio.
  */
-export type LabId = 'backprop' | 'landscape' | 'attention';
+export type LabId =
+  | 'backprop'
+  | 'landscape'
+  | 'attention'
+  | 'convolution'
+  | 'diffusion'
+  | 'qlearning';
 
 /**
  * 2D binary classification datasets for the Backprop & Decision Boundary Arena.
  */
-export type DatasetId = 'spiral' | 'rings' | 'xor' | 'moons' | 'custom';
+export type DatasetId =
+  | 'spiral'
+  | 'rings'
+  | 'xor'
+  | 'moons'
+  | 'checkerboard'
+  | 'clusters'
+  | 'sine'
+  | 'custom';
 
 /**
  * Differentiable hidden-layer activation functions.
  */
-export type ActivationId = 'tanh' | 'relu' | 'swish' | 'gelu';
+export type ActivationId = 'tanh' | 'relu' | 'leaky-relu' | 'swish' | 'gelu';
 
 /**
  * Gradient-based optimization algorithms shared by Backprop Arena and 3D Loss Landscape.
  */
-export type OptimizerId = 'sgd' | 'momentum' | 'rmsprop' | 'adam';
+export type OptimizerId = 'sgd' | 'momentum' | 'nesterov' | 'rmsprop' | 'adam' | 'adamw';
 
 /**
  * Single labeled 2D point normalized near [-1, 1] x [-1, 1].
@@ -83,7 +97,20 @@ export const DEFAULT_MLP_CONFIG: MlpConfig = {
 /**
  * Analytical 3D optimization benchmark surfaces.
  */
-export type LandscapeId = 'saddle' | 'rosenbrock' | 'beale' | 'himmelblau' | 'rastrigin';
+export type LandscapeId =
+  | 'saddle'
+  | 'rosenbrock'
+  | 'beale'
+  | 'himmelblau'
+  | 'rastrigin'
+  | 'ackley'
+  | 'styblinski'
+  | 'double-well';
+
+/**
+ * Learning-rate schedules applied to every racer in the 3D Loss Race.
+ */
+export type LrScheduleId = 'constant' | 'cosine' | 'warmup-cosine';
 
 /**
  * Mathematical metadata and default spawn point for each 3D loss landscape.
@@ -100,13 +127,14 @@ export interface LandscapeMeta {
 }
 
 /**
- * Configuration for the simultaneous 4-optimizer 3D Loss Landscape race.
+ * Configuration for the simultaneous 6-optimizer 3D Loss Landscape race.
  */
 export interface LandscapeConfig {
   landscape: LandscapeId;
   learningRate: number;
   momentum: number;
   noiseSigma: number;
+  lrSchedule: LrScheduleId;
   enabledRacers: Record<OptimizerId, boolean>;
   startX: number;
   startY: number;
@@ -161,7 +189,15 @@ export const DEFAULT_LANDSCAPE_CONFIG: LandscapeConfig = {
   learningRate: 0.04,
   momentum: 0.88,
   noiseSigma: 0.02,
-  enabledRacers: { sgd: true, momentum: true, rmsprop: true, adam: true },
+  lrSchedule: 'constant',
+  enabledRacers: {
+    sgd: true,
+    momentum: true,
+    nesterov: true,
+    rmsprop: true,
+    adam: true,
+    adamw: true,
+  },
   startX: -1.4,
   startY: 0.18,
   seed: 20261212,
@@ -173,7 +209,7 @@ export const DEFAULT_LANDSCAPE_CONFIG: LandscapeConfig = {
 export interface AttentionPreset {
   id: string;
   title: string;
-  category: 'winograd' | 'ai' | 'physics' | 'code';
+  category: 'winograd' | 'ai' | 'physics' | 'code' | 'language' | 'logic' | 'math';
   text: string;
   highlightToken?: string;
   note: string;
@@ -190,6 +226,11 @@ export interface AttentionHeadMeta {
 }
 
 /**
+ * How the attention canvas renders the weights: N×N heatmap, token arc graph, or both stacked.
+ */
+export type AttentionViewMode = 'matrix' | 'arcs' | 'split';
+
+/**
  * User configuration for computing scaled dot-product multi-head attention.
  */
 export interface AttentionConfig {
@@ -198,6 +239,8 @@ export interface AttentionConfig {
   causalMask: boolean;
   selectedHead: number | 'all';
   selectedTokenIndex: number | null;
+  /** Rendering mode of the attention canvas; omitted means 'split'. */
+  viewMode?: AttentionViewMode;
 }
 
 /**
@@ -231,6 +274,7 @@ export const DEFAULT_ATTENTION_CONFIG: AttentionConfig = {
   causalMask: false,
   selectedHead: 0,
   selectedTokenIndex: 8,
+  viewMode: 'split',
 };
 
 /**

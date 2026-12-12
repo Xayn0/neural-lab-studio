@@ -1,8 +1,33 @@
-import type { LandscapeId, LandscapeMeta, SurfaceGrid } from '../types/lab';
+import type { LandscapeConfig, LandscapeId, LandscapeMeta, SurfaceGrid } from '../types/lab';
 
 const TWO_PI = 2 * Math.PI;
 const RASTRIGIN_LOCAL = 0.9774167884446316;
 const SADDLE_MIN_Y = Math.sqrt(0.7 / 0.32);
+const ACKLEY_SCALE = 0.2;
+const STYBLINSKI_SCALE = 1 / 40;
+
+/** Newton iteration on a 1D function; pins stationary points of the closed-form surfaces exactly. */
+function newtonRoot(fn: (x: number) => number, dfn: (x: number) => number, start: number): number {
+  let x = start;
+  for (let i = 0; i < 60; i++) {
+    const step = fn(x) / dfn(x);
+    x -= step;
+    if (Math.abs(step) < 1e-14) break;
+  }
+  return x;
+}
+
+/** Stationary points of one Styblinski-Tang axis: 4x^3 - 32x + 5 = 0. */
+const STYB_DERIV = (x: number) => 4 * x ** 3 - 32 * x + 5;
+const STYB_DERIV2 = (x: number) => 12 * x * x - 32;
+const STYB_GLOBAL = newtonRoot(STYB_DERIV, STYB_DERIV2, -2.9);
+const STYB_LOCAL = newtonRoot(STYB_DERIV, STYB_DERIV2, 2.7);
+
+/** Double-well axis stationary points: x^3 - x + 0.1 = 0 (deep left well, shallow right well). */
+const WELL_DERIV = (x: number) => x ** 3 - x + 0.1;
+const WELL_DERIV2 = (x: number) => 3 * x * x - 1;
+const WELL_LEFT = newtonRoot(WELL_DERIV, WELL_DERIV2, -1.05);
+const WELL_RIGHT = newtonRoot(WELL_DERIV, WELL_DERIV2, 0.95);
 
 /**
  * Mathematical metadata, default spawn points, and known minima for each 3D analytical benchmark surface.
@@ -76,6 +101,44 @@ export const LANDSCAPE_META: Record<LandscapeId, LandscapeMeta> = {
       { x: -RASTRIGIN_LOCAL, y: -RASTRIGIN_LOCAL },
     ],
   },
+  ackley: {
+    id: 'ackley',
+    name: 'Ackley Spiky Bowl',
+    formula: 'f(x, y) = 0.2[20(1 − e^(−0.2√((x²+y²)/2))) + e − e^((cos 2πx + cos 2πy)/2)]',
+    tagline: 'A funnel studded with spikes: flat outer plateaus trap SGD, adaptive methods find the center.',
+    domain: { minX: -3, maxX: 3, minY: -3, maxY: 3 },
+    defaultStart: { x: 2.1, y: 1.6 },
+    zScale: 1,
+    minima: [{ x: 0, y: 0 }],
+  },
+  styblinski: {
+    id: 'styblinski',
+    name: 'Styblinski–Tang Four Valleys',
+    formula: 'f(x, y) = (Σ x⁴ − 16x² + 5x) / 80',
+    tagline: 'One global valley hides among three decoys: the start point decides which basin you inherit.',
+    domain: { minX: -4.5, maxX: 4.5, minY: -4.5, maxY: 4.5 },
+    defaultStart: { x: 3.6, y: 1.4 },
+    zScale: 0.5,
+    minima: [
+      { x: STYB_GLOBAL, y: STYB_GLOBAL },
+      { x: STYB_LOCAL, y: STYB_LOCAL },
+      { x: STYB_GLOBAL, y: STYB_LOCAL },
+      { x: STYB_LOCAL, y: STYB_GLOBAL },
+    ],
+  },
+  'double-well': {
+    id: 'double-well',
+    name: 'Double-Well Barrier',
+    formula: 'f(x, y) = ¼(x² − 1)² + 0.15y² + 0.1x',
+    tagline: 'A deep well on the left, a shallow decoy on the right, and a barrier between: momentum can hop it.',
+    domain: { minX: -2, maxX: 2, minY: -1.5, maxY: 1.5 },
+    defaultStart: { x: 1.5, y: 0.9 },
+    zScale: 1.2,
+    minima: [
+      { x: WELL_LEFT, y: 0 },
+      { x: WELL_RIGHT, y: 0 },
+    ],
+  },
 };
 
 function finiteOrZero(v: number): number {
@@ -138,6 +201,30 @@ export function evaluateLandscape(
       gy = 0.1 * (2 * py + 2.2 * TWO_PI * Math.sin(TWO_PI * py));
       break;
     }
+    case 'ackley': {
+      const r = Math.sqrt(0.5 * (px * px + py * py));
+      const bowl = Math.exp(-0.2 * r);
+      const waves = Math.exp(0.5 * (Math.cos(TWO_PI * px) + Math.cos(TWO_PI * py)));
+      z = ACKLEY_SCALE * (20 - 20 * bowl + Math.E - waves);
+      // The radial term has a cusp at the origin; its subgradient there is taken as 0.
+      const radial = r > 1e-12 ? (2 * bowl) / r : 0;
+      gx = ACKLEY_SCALE * (radial * px + Math.PI * waves * Math.sin(TWO_PI * px));
+      gy = ACKLEY_SCALE * (radial * py + Math.PI * waves * Math.sin(TWO_PI * py));
+      break;
+    }
+    case 'styblinski': {
+      z = STYBLINSKI_SCALE * 0.5 * (px ** 4 - 16 * px * px + 5 * px + py ** 4 - 16 * py * py + 5 * py);
+      gx = STYBLINSKI_SCALE * 0.5 * STYB_DERIV(px);
+      gy = STYBLINSKI_SCALE * 0.5 * STYB_DERIV(py);
+      break;
+    }
+    case 'double-well': {
+      const u = px * px - 1;
+      z = 0.25 * u * u + 0.15 * py * py + 0.1 * px;
+      gx = px * u + 0.1;
+      gy = 0.3 * py;
+      break;
+    }
   }
 
   return { z: finiteOrZero(z), gx: finiteOrZero(gx), gy: finiteOrZero(gy) };
@@ -169,3 +256,76 @@ export function sampleSurfaceGrid(id: LandscapeId, resolution = 40): SurfaceGrid
 
   return { resolution: res, minX, maxX, minY, maxY, minZ, maxZ, heights };
 }
+
+/**
+ * One-click viral race setups: each preset pins the surface, spawn point and hyperparameters
+ * that make a specific optimizer behavior obvious within a few dozen steps.
+ */
+export interface LandscapeStoryPreset {
+  id: string;
+  label: string;
+  blurb: string;
+  patch: Pick<
+    LandscapeConfig,
+    'landscape' | 'startX' | 'startY' | 'learningRate' | 'momentum' | 'noiseSigma' | 'lrSchedule'
+  >;
+}
+
+export const LANDSCAPE_STORY_PRESETS: LandscapeStoryPreset[] = [
+  {
+    id: 'saddle-escape',
+    label: 'Saddle Escape',
+    blurb: 'Dropped almost exactly on the saddle: SGD creeps off the flat ridge while adaptive racers launch.',
+    patch: {
+      landscape: 'saddle',
+      startX: -0.6,
+      startY: 0.01,
+      learningRate: 0.04,
+      momentum: 0.9,
+      noiseSigma: 0,
+      lrSchedule: 'constant',
+    },
+  },
+  {
+    id: 'banana-valley',
+    label: 'Banana Valley',
+    blurb: 'A curved narrow valley: Momentum and Nesterov carry speed down the floor, SGD zig-zags.',
+    patch: {
+      landscape: 'rosenbrock',
+      startX: -1.3,
+      startY: 1.1,
+      learningRate: 0.05,
+      momentum: 0.9,
+      noiseSigma: 0.02,
+      lrSchedule: 'constant',
+    },
+  },
+  {
+    id: 'local-minima-trap',
+    label: 'Local Minima Trap',
+    blurb: 'Dropped uphill of a decoy well: plain descent settles there, heavy momentum can hop the barrier.',
+    patch: {
+      landscape: 'double-well',
+      startX: 1.6,
+      startY: 0.8,
+      learningRate: 0.05,
+      momentum: 0.95,
+      noiseSigma: 0,
+      lrSchedule: 'constant',
+    },
+  },
+  {
+    id: 'lr-divergence',
+    label: 'LR Divergence',
+    blurb: 'Learning rate 0.30 on Rastrigin makes SGD jitter instead of settling. Switch the schedule to Cosine to tame it.',
+    patch: {
+      landscape: 'rastrigin',
+      startX: -1.9,
+      startY: 1.7,
+      learningRate: 0.3,
+      momentum: 0.5,
+      noiseSigma: 0.02,
+      lrSchedule: 'constant',
+    },
+  },
+];

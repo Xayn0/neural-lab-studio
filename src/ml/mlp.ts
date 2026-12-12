@@ -12,8 +12,15 @@ import { createRng } from './prng';
 /** Half-width of the square region sampled by evaluateGrid / evaluateNeuronGrid. */
 export const GRID_EXTENT = 1.15;
 
-const ACTIVATIONS: readonly ActivationId[] = ['tanh', 'relu', 'swish', 'gelu'];
-const OPTIMIZERS: readonly OptimizerId[] = ['sgd', 'momentum', 'rmsprop', 'adam'];
+const ACTIVATIONS: readonly ActivationId[] = ['tanh', 'relu', 'leaky-relu', 'swish', 'gelu'];
+const OPTIMIZERS: readonly OptimizerId[] = [
+  'sgd',
+  'momentum',
+  'nesterov',
+  'rmsprop',
+  'adam',
+  'adamw',
+];
 
 const MOMENTUM_BETA = 0.9;
 const RMSPROP_BETA = 0.99;
@@ -22,6 +29,10 @@ const ADAM_BETA2 = 0.999;
 const OPT_EPSILON = 1e-8;
 const PROB_EPSILON = 1e-7;
 const RELU_LEAK = 0.01;
+/** Leaky ReLU keeps a visibly larger negative slope so dead-unit recovery is observable. */
+const LEAKY_RELU_SLOPE = 0.1;
+/** Decoupled weight decay (AdamW); applied to weight matrices only, never to biases. */
+const ADAMW_WEIGHT_DECAY = 0.01;
 /** Per-weight gradients pass through unchanged up to the knee, then saturate smoothly at the limit. */
 const GRAD_CLIP_KNEE = 4;
 const GRAD_CLIP_LIMIT = 5;
@@ -64,6 +75,8 @@ function activate(id: ActivationId, z: number): number {
       return Math.tanh(z);
     case 'relu':
       return z > 0 ? z : RELU_LEAK * z;
+    case 'leaky-relu':
+      return z > 0 ? z : LEAKY_RELU_SLOPE * z;
     case 'swish':
       return z * sigmoid(z);
     case 'gelu':
@@ -80,6 +93,8 @@ function activateDerivative(id: ActivationId, z: number): number {
     }
     case 'relu':
       return z > 0 ? 1 : RELU_LEAK;
+    case 'leaky-relu':
+      return z > 0 ? 1 : LEAKY_RELU_SLOPE;
     case 'swish': {
       const s = sigmoid(z);
       return s + z * s * (1 - s);
@@ -180,6 +195,11 @@ export class BackpropMlp {
       1e-6,
       10,
     );
+  }
+
+  /** Changes only the L2 weight-decay strength; weights, epoch and optimizer buffers are untouched. */
+  setL2Reg(lambda: number): void {
+    this.config.l2Reg = clamp(finiteOr(lambda, this.config.l2Reg), 0, 1);
   }
 
   getEpoch(): number {
@@ -301,13 +321,13 @@ export class BackpropMlp {
     this.weights.forEach((layer, l) =>
       layer.forEach((row, j) =>
         row.forEach((w, i) => {
-          row[i] = this.update(w, result.weightGrads[l][j][i], k++);
+          row[i] = this.update(w, result.weightGrads[l][j][i], k++, true);
         }),
       ),
     );
     this.biases.forEach((row, l) =>
       row.forEach((b, j) => {
-        row[j] = this.update(b, result.biasGrads[l][j], k++);
+        row[j] = this.update(b, result.biasGrads[l][j], k++, false);
       }),
     );
     this.epoch++;
@@ -384,7 +404,8 @@ export class BackpropMlp {
   private initialize(): void {
     this.layerSizes = [2, ...this.config.hiddenLayers, 1];
     const rng = createRng(this.config.seed).fork('mlp-init');
-    const gain = this.config.activation === 'relu' ? Math.SQRT2 : 1;
+    const gain =
+      this.config.activation === 'relu' || this.config.activation === 'leaky-relu' ? Math.SQRT2 : 1;
     this.weights = [];
     this.biases = [];
     for (let l = 0; l < this.layerSizes.length - 1; l++) {
@@ -461,7 +482,7 @@ export class BackpropMlp {
   }
 
   /** Applies one optimizer update to a single parameter using flat slot index k. */
-  private update(value: number, rawGrad: number, k: number): number {
+  private update(value: number, rawGrad: number, k: number, decay: boolean): number {
     const g = softClip(rawGrad);
     const lr = this.config.learningRate;
     let delta: number;
@@ -473,11 +494,17 @@ export class BackpropMlp {
         this.slotM[k] = MOMENTUM_BETA * this.slotM[k] + g;
         delta = lr * this.slotM[k];
         break;
+      case 'nesterov':
+        // PyTorch-style Nesterov: look ahead along the freshly updated velocity.
+        this.slotM[k] = MOMENTUM_BETA * this.slotM[k] + g;
+        delta = lr * (g + MOMENTUM_BETA * this.slotM[k]);
+        break;
       case 'rmsprop':
         this.slotV[k] = RMSPROP_BETA * this.slotV[k] + (1 - RMSPROP_BETA) * g * g;
         delta = (lr * g) / (Math.sqrt(this.slotV[k]) + OPT_EPSILON);
         break;
-      case 'adam': {
+      case 'adam':
+      case 'adamw': {
         this.slotM[k] = ADAM_BETA1 * this.slotM[k] + (1 - ADAM_BETA1) * g;
         this.slotV[k] = ADAM_BETA2 * this.slotV[k] + (1 - ADAM_BETA2) * g * g;
         const mHat = this.slotM[k] / (1 - Math.pow(ADAM_BETA1, this.optimizerStep));
@@ -486,7 +513,8 @@ export class BackpropMlp {
         break;
       }
     }
-    const nextValue = value - delta;
+    const shrink = decay && this.config.optimizer === 'adamw' ? lr * ADAMW_WEIGHT_DECAY * value : 0;
+    const nextValue = value - shrink - delta;
     if (!Number.isFinite(nextValue)) {
       this.slotM[k] = 0;
       this.slotV[k] = 0;
@@ -494,4 +522,45 @@ export class BackpropMlp {
     }
     return clamp(nextValue, -PARAM_LIMIT, PARAM_LIMIT);
   }
+}
+
+export interface LayerGradientStat {
+  /** Root-mean-square gradient magnitude across every weight in the layer. */
+  rms: number;
+  /** This layer's rms divided by the largest rms of any layer (0 when all gradients are 0). */
+  relative: number;
+}
+
+/**
+ * Per-layer gradient-flow telemetry: compare how much learning signal reaches each weight matrix.
+ * A first layer that is far below the last layer is the signature of vanishing gradients.
+ */
+export function layerGradientStats(weightGrads: number[][][]): LayerGradientStat[] {
+  const rmsValues = weightGrads.map((layer) => {
+    let sq = 0;
+    let count = 0;
+    for (const row of layer) {
+      for (const g of row) {
+        sq += g * g;
+        count++;
+      }
+    }
+    return count > 0 ? Math.sqrt(sq / count) : 0;
+  });
+  const peak = rmsValues.reduce((m, v) => Math.max(m, v), 0);
+  return rmsValues.map((rms) => ({ rms, relative: peak > 1e-15 ? rms / peak : 0 }));
+}
+
+export type GradientFlowVerdict = 'vanishing' | 'healthy' | 'exploding' | 'idle';
+
+/** Classifies gradient flow by the ratio between the earliest (input-side) and latest (output-side) layer. */
+export function classifyGradientFlow(stats: LayerGradientStat[]): GradientFlowVerdict {
+  if (stats.length < 2) return 'idle';
+  const first = stats[0].rms;
+  const last = stats[stats.length - 1].rms;
+  if (first < 1e-12 && last < 1e-12) return 'idle';
+  const ratio = first / Math.max(last, 1e-12);
+  if (ratio < 0.15) return 'vanishing';
+  if (ratio > 8) return 'exploding';
+  return 'healthy';
 }

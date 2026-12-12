@@ -4,7 +4,16 @@ import type { LandscapeId, OptimizerId, OptimizerRacerState } from '../../types/
 import { LANDSCAPE_META, evaluateLandscape, sampleSurfaceGrid } from '../landscapes';
 import { OptimizerRaceEngine, RACER_META } from '../optimizers';
 
-const IDS: LandscapeId[] = ['saddle', 'rosenbrock', 'beale', 'himmelblau', 'rastrigin'];
+const IDS: LandscapeId[] = [
+  'saddle',
+  'rosenbrock',
+  'beale',
+  'himmelblau',
+  'rastrigin',
+  'ackley',
+  'styblinski',
+  'double-well',
+];
 
 function byId(racers: OptimizerRacerState[], id: OptimizerId): OptimizerRacerState {
   const r = racers.find((x) => x.id === id);
@@ -97,11 +106,13 @@ describe('sampleSurfaceGrid', () => {
 });
 
 describe('OptimizerRaceEngine', () => {
-  it('exposes the four racer identities', () => {
+  it('exposes the six racer identities', () => {
     expect(RACER_META.sgd).toEqual({ label: 'SGD', color: '#fb7185' });
     expect(RACER_META.adam).toEqual({ label: 'Adam', color: '#22d3ee' });
+    expect(RACER_META.nesterov.label).toBe('Nesterov');
+    expect(RACER_META.adamw.label).toBe('AdamW');
     const racers = new OptimizerRaceEngine(DEFAULT_LANDSCAPE_CONFIG).getRacers();
-    expect(racers.map((r) => r.id)).toEqual(['sgd', 'momentum', 'rmsprop', 'adam']);
+    expect(racers.map((r) => r.id)).toEqual(['sgd', 'momentum', 'nesterov', 'rmsprop', 'adam', 'adamw']);
   });
 
   it('lets Adam and Momentum beat SGD on the saddle in 120 steps', () => {
@@ -157,7 +168,14 @@ describe('OptimizerRaceEngine', () => {
   it('honours enabledRacers and caps trails at 240 points', () => {
     const engine = new OptimizerRaceEngine({
       ...DEFAULT_LANDSCAPE_CONFIG,
-      enabledRacers: { sgd: false, momentum: false, rmsprop: false, adam: true },
+      enabledRacers: {
+        sgd: false,
+        momentum: false,
+        nesterov: false,
+        rmsprop: false,
+        adam: true,
+        adamw: false,
+      },
     });
     const racers = engine.step(400);
     expect(racers.map((r) => r.id)).toEqual(['adam']);
