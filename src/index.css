@@ -1,1 +1,71 @@
 @import "tailwindcss";
+
+@layer base {
+  html,
+  body {
+    background-color: #060913;
+    color: #f1f5f9;
+    overflow-x: hidden;
+    max-width: 100vw;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+}
+
+.lab-backdrop {
+  background-color: #060913;
+  background-image:
+    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(34, 211, 238, 0.13), transparent 65%),
+    radial-gradient(ellipse 60% 45% at 92% 15%, rgba(167, 139, 250, 0.1), transparent 60%),
+    radial-gradient(ellipse 55% 45% at 8% 85%, rgba(244, 63, 94, 0.08), transparent 60%),
+    linear-gradient(rgba(148, 163, 184, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.045) 1px, transparent 1px);
+  background-size:
+    100% 100%,
+    100% 100%,
+    100% 100%,
+    32px 32px,
+    32px 32px;
+}
+
+.lab-panel {
+  background: linear-gradient(180deg, rgba(13, 19, 36, 0.88) 0%, rgba(8, 12, 24, 0.92) 100%);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  box-shadow:
+    0 12px 32px -12px rgba(2, 6, 23, 0.78),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.lab-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 9999px;
+  background: rgba(30, 41, 59, 0.95);
+  outline: none;
+}
+
+.lab-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 9999px;
+  background: #22d3ee;
+  border: 2px solid #060913;
+  box-shadow: 0 0 10px rgba(34, 211, 238, 0.65);
+  cursor: pointer;
+}
+
+.lab-range::-moz-range-thumb {
+  width: 15px;
+  height: 15px;
+  border-radius: 9999px;
+  background: #22d3ee;
+  border: 2px solid #060913;
+  box-shadow: 0 0 10px rgba(34, 211, 238, 0.65);
+  cursor: pointer;
+}
