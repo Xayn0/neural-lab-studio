@@ -9,7 +9,7 @@ import {
   type PatternId,
 } from '../ml';
 import type { CreatorStudioConfig } from '../types/lab';
-import { getCreatorFrameClasses } from './CreatorBar';
+import { getCreatorFrameClasses } from './capture/canvasChrome';
 import { useAnimatedCanvas, type CanvasDrawFn } from './useAnimatedCanvas';
 import { ConvolutionSidebar } from './convolution/ConvolutionSidebar';
 import { ConvolutionToolbar } from './convolution/ConvolutionToolbar';

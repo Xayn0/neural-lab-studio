@@ -258,7 +258,7 @@ export function sampleSurfaceGrid(id: LandscapeId, resolution = 40): SurfaceGrid
 }
 
 /**
- * One-click viral race setups: each preset pins the surface, spawn point and hyperparameters
+ * One-click race setups: each preset pins the surface, spawn point and hyperparameters
  * that make a specific optimizer behavior obvious within a few dozen steps.
  */
 export interface LandscapeStoryPreset {

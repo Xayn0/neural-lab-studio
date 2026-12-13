@@ -3,7 +3,7 @@ import { FastForward, Pause, Play, RotateCcw, Trophy } from 'lucide-react';
 import { ARENA_ORDER, createArena, type ArenaId } from '../ml';
 import type { CreatorStudioConfig } from '../types/lab';
 import { sfx } from '../audio/sfx';
-import { getCreatorFrameClasses } from './CreatorBar';
+import { getCreatorFrameClasses } from './capture/canvasChrome';
 import { useAnimatedCanvas, type CanvasDrawFn } from './useAnimatedCanvas';
 import { drawQScene, type GridLayout, type Scene } from './qlearning/drawQScene';
 import { QPaintPanel, type BrushId } from './qlearning/QPaintPanel';

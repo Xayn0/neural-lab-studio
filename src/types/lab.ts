@@ -293,12 +293,12 @@ export const DEFAULT_ATTENTION_CONFIG: AttentionConfig = {
 };
 
 /**
- * Social framing aspect ratios supported by Creator Studio Mode.
+ * Canvas framing aspect ratios for PNG / video export.
  */
 export type CreatorAspect = 'studio' | 'reels-9-16' | 'youtube-16-9' | 'square-1-1';
 
 /**
- * Creator Studio visual overlay & video watermark settings.
+ * Canvas overlay (HUD, formula, optional watermark) settings for export.
  */
 export interface CreatorStudioConfig {
   aspect: CreatorAspect;
@@ -308,11 +308,11 @@ export interface CreatorStudioConfig {
 }
 
 /**
- * Default Creator Studio overlay configuration.
+ * Default overlay configuration (no watermark).
  */
 export const DEFAULT_CREATOR_CONFIG: CreatorStudioConfig = {
   aspect: 'studio',
   showHud: true,
   showFormula: true,
-  watermark: '@xayn0',
+  watermark: '',
 };

@@ -73,7 +73,7 @@ describe('NeuralLab Studio App Integration', () => {
     expect(tempSlider.value).toBe('1.2');
   });
 
-  it('supports Creator Studio 9:16 framing, PNG snapshot fallback, and sound toggle', () => {
+  it('supports 9:16 export framing, PNG snapshot fallback, and sound toggle', () => {
     render(<App />);
 
     // Sound is muted by default and toggles cleanly
@@ -84,7 +84,7 @@ describe('NeuralLab Studio App Integration', () => {
     fireEvent.click(soundBtn);
     expect(soundBtn.getAttribute('aria-pressed')).toBe('false');
 
-    // Creator Studio panel + Reels 9:16 framing + Thumbnail PNG capture
+    // Export settings + portrait 9:16 framing + PNG capture
     const studioBtn = screen.getByTestId('btn-creator-studio');
     fireEvent.click(studioBtn);
     expect(studioBtn.getAttribute('aria-pressed')).toBe('true');
@@ -123,7 +123,7 @@ describe('NeuralLab Studio App Integration', () => {
     for (const id of ids) {
       fireEvent.click(screen.getByTestId(`lab-tab-${id}`));
       expect(screen.getByTestId(`lab-tab-${id}`).getAttribute('aria-pressed')).toBe('true');
-      // Every lab hands its canvas to the shared Creator Studio ref for PNG / WebM export.
+      // Every lab hands its canvas to the shared export canvas ref for PNG / WebM capture.
       expect(screen.getByTestId('lab-canvas')).toBeTruthy();
       for (const other of ids.filter((o) => o !== id)) {
         expect(screen.getByTestId(`lab-tab-${other}`).getAttribute('aria-pressed')).toBe('false');
@@ -408,7 +408,7 @@ describe('NeuralLab Studio App Integration', () => {
     expect(screen.getByTestId('ql-tool-none').getAttribute('aria-pressed')).toBe('false');
   });
 
-  it('keeps every lab canvas wired to the Creator Studio PNG snapshot', () => {
+  it('keeps every lab canvas wired to the PNG snapshot export', () => {
     render(<App />);
     const toDataUrlSpy = vi
       .spyOn(HTMLCanvasElement.prototype, 'toDataURL')

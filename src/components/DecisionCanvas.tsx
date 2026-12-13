@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { GRID_EXTENT } from '../ml';
 import type { CreatorStudioConfig, DataPoint, MlpConfig } from '../types/lab';
-import { drawCreatorCanvasChrome, getCreatorFrameClasses } from './CreatorBar';
+import { drawCreatorCanvasChrome, getCreatorFrameClasses } from './capture/canvasChrome';
 
 export interface InspectedNeuron {
   layerIdx: number;

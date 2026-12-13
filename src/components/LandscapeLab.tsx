@@ -311,7 +311,7 @@ export function LandscapeLab({ canvasRef, creatorConfig }: LandscapeLabProps) {
 
         {/* Landscape & Optimizer Controls */}
         <div className="lab-panel rounded-2xl p-3.5 space-y-3 text-xs">
-          {/* Viral Story Presets */}
+          {/* Story presets */}
           <div className="space-y-1.5">
             <span className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold inline-flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5 text-violet-300" />

@@ -145,7 +145,7 @@ test('Q-Learning Arena trains with a +100 episode burst', async ({ page }, testI
   await page.screenshot({ path: `e2e/screenshots/qlearning-${testInfo.project.name}.png` });
 });
 
-test('Creator Studio switches to 9:16 Reels and snapshots PNG', async ({ page }, testInfo) => {
+test('Export bar switches to 9:16 framing and snapshots PNG', async ({ page }, testInfo) => {
   const aspect = tid(page, 'aspect-btn-reels-9-16');
   if (!(await aspect.isVisible())) {
     await tid(page, 'btn-creator-studio').click();
@@ -161,5 +161,5 @@ test('Creator Studio switches to 9:16 Reels and snapshots PNG', async ({ page },
   await tid(page, 'btn-snapshot-png').click();
   await download;
 
-  await page.screenshot({ path: `e2e/screenshots/reels-${testInfo.project.name}.png` });
+  await page.screenshot({ path: `e2e/screenshots/portrait-${testInfo.project.name}.png` });
 });

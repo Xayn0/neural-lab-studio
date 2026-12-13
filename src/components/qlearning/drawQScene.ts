@@ -1,6 +1,6 @@
 import { ACTION_DELTAS, ALGO_META, type AlgoId, type QLearningEngine } from '../../ml';
 import type { CreatorStudioConfig } from '../../types/lab';
-import { drawCreatorCanvasChrome } from '../CreatorBar';
+import { drawCreatorCanvasChrome } from '../capture/canvasChrome';
 import { creatorReserves, paintLabBackdrop } from '../useAnimatedCanvas';
 
 const FONT_MONO = 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';

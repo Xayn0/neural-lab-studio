@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { AttentionConfig, AttentionResult, CreatorStudioConfig } from '../types/lab';
-import { drawCreatorCanvasChrome, getCreatorFrameClasses } from './CreatorBar';
+import { drawCreatorCanvasChrome, getCreatorFrameClasses } from './capture/canvasChrome';
 
 export interface AttentionCanvasProps {
   canvasRef: React.RefObject<HTMLCanvasElement | null>;

@@ -1,6 +1,6 @@
 import { CONV_GRID_SIZE, evaluateWindow, type ConvolutionResult, type KernelSpec } from '../../ml';
 import type { CreatorStudioConfig } from '../../types/lab';
-import { drawCreatorCanvasChrome } from '../CreatorBar';
+import { drawCreatorCanvasChrome } from '../capture/canvasChrome';
 import { clamp01, creatorReserves, lerp, paintLabBackdrop } from '../useAnimatedCanvas';
 
 export const SIZE = CONV_GRID_SIZE;

@@ -13,7 +13,7 @@ import {
 } from '../ml';
 import type { CreatorStudioConfig } from '../types/lab';
 import { sfx } from '../audio/sfx';
-import { drawCreatorCanvasChrome, getCreatorFrameClasses } from './CreatorBar';
+import { drawCreatorCanvasChrome, getCreatorFrameClasses } from './capture/canvasChrome';
 import {
   clamp01,
   creatorReserves,

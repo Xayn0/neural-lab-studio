@@ -6,7 +6,7 @@ import type {
   OptimizerRacerState,
   SurfaceGrid,
 } from '../types/lab';
-import { drawCreatorCanvasChrome, getCreatorFrameClasses } from './CreatorBar';
+import { drawCreatorCanvasChrome, getCreatorFrameClasses } from './capture/canvasChrome';
 
 export interface Landscape3DCanvasProps {
   canvasRef: React.RefObject<HTMLCanvasElement | null>;

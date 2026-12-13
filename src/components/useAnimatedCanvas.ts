@@ -102,7 +102,7 @@ export function paintLabBackdrop(
   ctx.fillRect(0, 0, width, height);
 }
 
-/** Vertical room reserved for the Creator Studio HUD (top) and formula/watermark pills (bottom). */
+/** Vertical room reserved for the canvas HUD (top) and formula/watermark pills (bottom). */
 export function creatorReserves(
   width: number,
   showHud: boolean,
