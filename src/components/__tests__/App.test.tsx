@@ -119,6 +119,7 @@ describe('NeuralLab Studio App Integration', () => {
     const mujoco = screen.getByTestId('link-mujoco-3d') as HTMLAnchorElement;
     expect(mujoco.getAttribute('href')).toBe('https://xayn0.github.io/mujoco-rl-3d/');
     expect(mujoco.textContent).toContain('MuJoCo 3D');
+    expect(screen.getByTestId('link-source').getAttribute('href')).toBe('https://github.com/Xayn0/neural-lab-studio');
 
     for (const id of ids) {
       fireEvent.click(screen.getByTestId(`lab-tab-${id}`));
