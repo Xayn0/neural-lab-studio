@@ -395,7 +395,7 @@ export function DecisionCanvas({
       drawCreatorCanvasChrome(ctx, width, height, s.creatorConfig, {
         labTitle: 'Backprop Arena',
         subtitle: `${s.mlpConfig.dataset.toUpperCase()} · ${s.mlpConfig.optimizer.toUpperCase()} · ${s.mlpConfig.activation} · [${s.mlpConfig.hiddenLayers.join(',')}]`,
-        formula: 'L = mean BCE(p, y) + ½λ‖W‖²',
+        formula: 'L = mean BCE(p, y) + (λ/2)‖W‖²',
         accentColor: '#22d3ee',
         metrics: [
           `Ep ${s.epoch}`,

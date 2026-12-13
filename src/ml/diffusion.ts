@@ -36,7 +36,7 @@ export const SAMPLER_META: Record<
     id: 'ddpm',
     label: 'DDPM',
     kind: 'Stochastic reverse SDE',
-    formula: 'dx = [½βx + β∇log pₜ]dt + √β dw',
+    formula: 'dx = [βx/2 + β∇log pₜ]dt + √β dw',
     description:
       'Euler–Maruyama steps of the reverse VP-SDE (the continuous-time form of DDPM sampling): every step follows the score and injects fresh noise.',
   },
