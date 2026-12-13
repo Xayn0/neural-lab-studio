@@ -73,7 +73,7 @@ describe('NeuralLab Studio App Integration', () => {
     expect(tempSlider.value).toBe('1.2');
   });
 
-  it('supports Creator Studio 9:16 framing, PNG snapshot fallback, and sound toggle', () => {
+  it('supports 9:16 export framing, PNG snapshot fallback, and sound toggle', () => {
     render(<App />);
 
     // Sound is muted by default and toggles cleanly
@@ -84,7 +84,7 @@ describe('NeuralLab Studio App Integration', () => {
     fireEvent.click(soundBtn);
     expect(soundBtn.getAttribute('aria-pressed')).toBe('false');
 
-    // Creator Studio panel + Reels 9:16 framing + Thumbnail PNG capture
+    // Export settings + portrait 9:16 framing + PNG capture
     const studioBtn = screen.getByTestId('btn-creator-studio');
     fireEvent.click(studioBtn);
     expect(studioBtn.getAttribute('aria-pressed')).toBe('true');
@@ -119,11 +119,12 @@ describe('NeuralLab Studio App Integration', () => {
     const mujoco = screen.getByTestId('link-mujoco-3d') as HTMLAnchorElement;
     expect(mujoco.getAttribute('href')).toBe('https://xayn0.github.io/mujoco-rl-3d/');
     expect(mujoco.textContent).toContain('MuJoCo 3D');
+    expect(screen.getByTestId('link-source').getAttribute('href')).toBe('https://github.com/Xayn0/neural-lab-studio');
 
     for (const id of ids) {
       fireEvent.click(screen.getByTestId(`lab-tab-${id}`));
       expect(screen.getByTestId(`lab-tab-${id}`).getAttribute('aria-pressed')).toBe('true');
-      // Every lab hands its canvas to the shared Creator Studio ref for PNG / WebM export.
+      // Every lab hands its canvas to the shared export canvas ref for PNG / WebM capture.
       expect(screen.getByTestId('lab-canvas')).toBeTruthy();
       for (const other of ids.filter((o) => o !== id)) {
         expect(screen.getByTestId(`lab-tab-${other}`).getAttribute('aria-pressed')).toBe('false');
@@ -239,6 +240,40 @@ describe('NeuralLab Studio App Integration', () => {
     expect(screen.getByTestId('view-mode-split').getAttribute('aria-pressed')).toBe('false');
     fireEvent.click(screen.getByTestId('view-mode-arcs'));
     expect(screen.getByTestId('view-mode-arcs').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('Attention: discloses hand-crafted weights and offers random and in-browser trained modes', () => {
+    render(<App />);
+    fireEvent.click(screen.getByTestId('lab-tab-attention'));
+
+    // Default mode is labelled as hand-crafted, with the explainer open.
+    expect(screen.getByTestId('attention-mode-handcrafted').getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByTestId('attention-weights-badge').textContent).toMatch(/hand-crafted.*not learned/i);
+    expect(screen.getByTestId('attention-explainer').textContent).toMatch(/word lists/);
+    expect(screen.getByTestId('attention-preset-note').textContent).toMatch(/by construction/);
+
+    fireEvent.click(screen.getByTestId('attention-mode-random'));
+    expect(screen.getByTestId('attention-weights-badge').textContent).toMatch(/random/i);
+    expect(screen.getByTestId('head-tab-0').textContent).toContain('Random head 0');
+    fireEvent.click(screen.getByTestId('btn-attention-reroll'));
+    expect(screen.getByTestId('attention-text-input')).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('attention-mode-trained'));
+    expect(screen.queryByTestId('attention-text-input')).toBeNull();
+    expect(screen.getByTestId('toy-step').textContent).toBe('0');
+    expect(screen.getByTestId('toy-accuracy').textContent).toBe('—');
+    // Copy-previous is causal, so the mask is forced on and locked.
+    fireEvent.change(screen.getByTestId('toy-task-select'), { target: { value: 'previous' } });
+    const causal = screen.getByTestId('btn-causal-mask') as HTMLButtonElement;
+    expect(causal.getAttribute('aria-pressed')).toBe('true');
+    expect(causal.disabled).toBe(true);
+    fireEvent.click(screen.getByTestId('btn-toy-burst'));
+    expect(screen.getByTestId('toy-step').textContent).toBe('100');
+    expect(screen.getByTestId('toy-accuracy').textContent).toMatch(/^\d+%$/);
+    expect(screen.getByTestId('head-tab-1').textContent).toContain('Learned head 1');
+    expect(screen.queryByTestId('head-tab-2')).toBeNull();
+    fireEvent.click(screen.getByTestId('btn-toy-reset'));
+    expect(screen.getByTestId('toy-step').textContent).toBe('0');
   });
 
   it('Convolution Lab: 6 patterns, 10 kernels, editable 3×3 matrix and a live window readout', () => {
@@ -374,7 +409,7 @@ describe('NeuralLab Studio App Integration', () => {
     expect(screen.getByTestId('ql-tool-none').getAttribute('aria-pressed')).toBe('false');
   });
 
-  it('keeps every lab canvas wired to the Creator Studio PNG snapshot', () => {
+  it('keeps every lab canvas wired to the PNG snapshot export', () => {
     render(<App />);
     const toDataUrlSpy = vi
       .spyOn(HTMLCanvasElement.prototype, 'toDataURL')

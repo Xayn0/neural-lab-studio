@@ -211,7 +211,7 @@ describe('story presets', () => {
     return { net, data, config };
   };
 
-  it('ships the four viral stories with the requested architectures', () => {
+  it('ships the four stories with the requested architectures', () => {
     expect(BACKPROP_STORY_PRESETS.map((p) => [p.id, p.patch.hiddenLayers])).toEqual([
       ['underfitting', [2]],
       ['clean-fit', [8, 8]],
@@ -225,7 +225,7 @@ describe('story presets', () => {
     const clean = build('clean-fit');
     const underAcc = under.net.computeLossAndGrads(under.data).accuracy;
     const cleanAcc = clean.net.computeLossAndGrads(clean.data).accuracy;
-    expect(underAcc).toBeLessThan(0.75);
+    expect(underAcc).toBeLessThan(0.7);
     expect(cleanAcc).toBeGreaterThan(0.95);
   });
 
@@ -233,11 +233,17 @@ describe('story presets', () => {
     const over = build('overfitting');
     expect(over.config.l2Reg).toBe(0);
     expect(over.config.noise).toBeGreaterThanOrEqual(0.5);
-    expect(over.net.computeLossAndGrads(over.data).accuracy).toBeGreaterThan(0.85);
+    const trainAcc = over.net.computeLossAndGrads(over.data).accuracy;
+    const fresh = generateDataset(over.config.dataset, 400, over.config.noise, over.config.seed + 1);
+    const freshAcc = over.net.computeLossAndGrads(fresh).accuracy;
+    expect(trainAcc).toBeGreaterThan(0.9);
+    // Generalisation gap: clearly worse on fresh samples from the same distribution.
+    expect(trainAcc - freshAcc).toBeGreaterThan(0.1);
   });
 
   it('Deep Tanh [8, 8, 8] on SGD starves the input-side layer: the verdict is "vanishing"', () => {
     const { net, data } = build('deep-tanh');
+    expect(net.computeLossAndGrads(data).loss).toBeLessThan(0.3);
     const stats = layerGradientStats(net.getSnapshot().weightGrads);
     expect(stats).toHaveLength(4);
     expect(stats[0].rms).toBeLessThan(stats[stats.length - 1].rms * 0.15);

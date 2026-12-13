@@ -111,7 +111,7 @@ describe('Multi-head Transformer self-attention engine', () => {
     }
   });
 
-  it('resolves Winograd coreference flip in Head 0 between fragile crate and tripped robot', () => {
+  it('hand-crafted cue features flip Head 0 between "crate" (fragile) and "robot" (tripped)', () => {
     const fragile = computeMultiHeadAttention({
       ...DEFAULT_ATTENTION_CONFIG,
       text: 'The robot picked up the heavy crate because it was fragile',

@@ -78,7 +78,7 @@ export function App() {
                 NeuralLab Studio
               </h1>
               <p className="text-[10px] font-mono text-slate-400 truncate">
-                60fps Deep Learning Visualizer
+                Interactive deep-learning lab
               </p>
             </div>
           </div>
@@ -114,7 +114,7 @@ export function App() {
             })}
           </nav>
 
-          {/* Right Controls: Sound Toggle + External Ecosystem Links */}
+          {/* Right controls: sound toggle + source and related-project links */}
           <div className="order-2 lg:order-3 min-w-0 max-w-full flex flex-wrap items-center gap-1.5 sm:gap-2">
             <button
               type="button"
@@ -137,22 +137,13 @@ export function App() {
             </button>
 
             <a
-              href="https://xayn0.github.io/evobot-studio/"
+              href="https://github.com/Xayn0/neural-lab-studio"
               target="_blank"
               rel="noopener noreferrer"
+              data-testid="link-source"
               className="inline-flex items-center gap-1 rounded-xl px-2 py-1.5 text-[11px] font-medium bg-slate-900/75 text-slate-300 border border-slate-800 hover:border-cyan-400/50 hover:text-cyan-200 transition whitespace-nowrap"
             >
-              <span>EvoBot Studio ↗</span>
-              <ExternalLink className="w-2.5 h-2.5 opacity-60 hidden sm:inline" />
-            </a>
-
-            <a
-              href="https://xayn0.github.io/pocketplay-os/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 rounded-xl px-2 py-1.5 text-[11px] font-medium bg-slate-900/75 text-slate-300 border border-slate-800 hover:border-violet-400/50 hover:text-violet-200 transition whitespace-nowrap"
-            >
-              <span>PocketPlay OS ↗</span>
+              <span>Source ↗</span>
               <ExternalLink className="w-2.5 h-2.5 opacity-60 hidden sm:inline" />
             </a>
 

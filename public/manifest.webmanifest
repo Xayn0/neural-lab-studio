@@ -1,7 +1,7 @@
 {
   "name": "NeuralLab Studio",
   "short_name": "NeuralLab",
-  "description": "Interactive 60fps AI & deep learning visualizer: backprop arena, 3D optimizer race, transformer attention, with built-in creator video export.",
+  "description": "Interactive deep-learning lab in the browser: backpropagation, optimizers on loss surfaces, self-attention, convolution, diffusion and Q-learning, all computed live.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

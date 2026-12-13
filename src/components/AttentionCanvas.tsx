@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { ATTENTION_HEADS } from '../ml';
 import type { AttentionConfig, AttentionResult, CreatorStudioConfig } from '../types/lab';
-import { drawCreatorCanvasChrome, getCreatorFrameClasses } from './CreatorBar';
+import { drawCreatorCanvasChrome, getCreatorFrameClasses } from './capture/canvasChrome';
 
 export interface AttentionCanvasProps {
   canvasRef: React.RefObject<HTMLCanvasElement | null>;
@@ -11,6 +10,12 @@ export interface AttentionCanvasProps {
   creatorConfig: CreatorStudioConfig;
   onSelectToken: (index: number) => void;
 }
+
+const SOURCE_LABEL: Record<AttentionResult['weightSource'], string> = {
+  handcrafted: 'hand-crafted weights',
+  random: 'random weights',
+  trained: 'trained on toy task',
+};
 
 interface TokenPillBox {
   index: number;
@@ -95,9 +100,7 @@ export function AttentionCanvas({
       const n = tokens.length;
 
       const activeHeadMeta =
-        cfg.selectedHead === 'all'
-          ? null
-          : ATTENTION_HEADS[cfg.selectedHead] ?? ATTENTION_HEADS[0];
+        cfg.selectedHead === 'all' ? null : res.heads[cfg.selectedHead]?.head ?? null;
       const accentHex = activeHeadMeta ? activeHeadMeta.color : '#22d3ee';
       const [ar, ag, ab] = hexToRgb(accentHex);
       const weights =
@@ -394,9 +397,9 @@ export function AttentionCanvas({
       const focusToken = tokens[safeQ] ?? '';
       const headLabel = activeHeadMeta
         ? `H${activeHeadMeta.index} · ${activeHeadMeta.name}`
-        : 'All 4 Heads Mean';
+        : `All ${res.heads.length} heads (mean)`;
       drawCreatorCanvasChrome(ctx, width, height, cCfg, {
-        labTitle: 'Transformer Attention',
+        labTitle: `Self-Attention · ${SOURCE_LABEL[res.weightSource]}`,
         subtitle: `${headLabel} · Focus "${focusToken}" · ${cfg.causalMask ? 'Causal' : 'Bidirectional'} · ${
           mode === 'matrix' ? 'Matrix' : mode === 'arcs' ? 'Arc Graph' : 'Split'
         }`,
@@ -467,7 +470,7 @@ export function AttentionCanvas({
       <canvas
         ref={canvasRef}
         data-testid="lab-canvas"
-        aria-label="Transformer multi-head self-attention arcs and scaled dot-product heatmap canvas"
+        aria-label="Multi-head self-attention: token arcs and scaled dot-product attention heatmap"
         className="block w-full h-full cursor-pointer touch-pan-y"
         onPointerDown={(e) => {
           const hit = hitTestToken(e.clientX, e.clientY);

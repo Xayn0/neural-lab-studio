@@ -36,22 +36,25 @@ export const SAMPLER_META: Record<
     id: 'ddpm',
     label: 'DDPM',
     kind: 'Stochastic reverse SDE',
-    formula: 'dx = [½βx + β∇log pₜ]dt + √β dw',
-    description: 'Langevin-style ancestral sampling: every step follows the score and injects fresh noise.',
+    formula: 'dx = [βx/2 + β∇log pₜ]dt + √β dw',
+    description:
+      'Euler–Maruyama steps of the reverse VP-SDE (the continuous-time form of DDPM sampling): every step follows the score and injects fresh noise.',
   },
   ddim: {
     id: 'ddim',
     label: 'DDIM',
     kind: 'Probability-flow ODE',
     formula: 'xₛ = αₛ·x̂₀ + σₛ·ε̂   (η = 0)',
-    description: 'Deterministic: the same noise always lands on the same point of the manifold.',
+    description:
+      'Deterministic probability-flow ODE: the same noise always lands on the same point of the manifold.',
   },
   'flow-matching': {
     id: 'flow-matching',
     label: 'Flow Matching',
     kind: 'Straight-line velocity field',
     formula: 'dx/dt = E[ε − x₀ | xₜ],  xₜ = (1−t)x₀ + tε',
-    description: 'Learns straight paths from noise to data and integrates the velocity field backwards.',
+    description:
+      'Straight-line paths from noise to data; the exact marginal velocity field is integrated backwards with Heun steps.',
   },
 };
 

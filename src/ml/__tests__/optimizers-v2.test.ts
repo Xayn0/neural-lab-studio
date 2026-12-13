@@ -208,7 +208,7 @@ describe('learning-rate schedules', () => {
   });
 });
 
-describe('viral story presets', () => {
+describe('story presets (each blurb is checked here)', () => {
   const preset = (id: string) => {
     const found = LANDSCAPE_STORY_PRESETS.find((p) => p.id === id);
     if (!found) throw new Error(`missing preset ${id}`);
@@ -246,10 +246,28 @@ describe('viral story presets', () => {
     expect(Math.abs(byId(racers, 'adam').y)).toBeGreaterThan(Math.abs(byId(racers, 'sgd').y) * 2);
   });
 
-  it('Banana Valley: Adam and Nesterov get closer to the minimum than SGD', () => {
+  it('Banana Valley: Momentum, Nesterov and the adaptive methods get far closer to the minimum than SGD', () => {
     const racers = new OptimizerRaceEngine({ ...DEFAULT_LANDSCAPE_CONFIG, ...preset('banana-valley').patch }).step(260);
-    expect(byId(racers, 'adam').z).toBeLessThan(byId(racers, 'sgd').z);
-    expect(byId(racers, 'nesterov').z).toBeLessThan(byId(racers, 'sgd').z);
+    for (const id of ['momentum', 'nesterov', 'rmsprop', 'adam', 'adamw'] as const) {
+      expect(byId(racers, id).z).toBeLessThan(byId(racers, 'sgd').z * 0.2);
+    }
+  });
+
+  it('LR Divergence: SGD keeps jittering at a constant rate but settles under a cosine schedule', () => {
+    const lateStep = (lrSchedule: 'constant' | 'cosine') => {
+      const engine = new OptimizerRaceEngine({ ...DEFAULT_LANDSCAPE_CONFIG, ...preset('lr-divergence').patch, lrSchedule });
+      engine.step(200);
+      let prev = byId(engine.step(1), 'sgd');
+      let total = 0;
+      for (let i = 0; i < 40; i++) {
+        const cur = byId(engine.step(1), 'sgd');
+        total += Math.hypot(cur.x - prev.x, cur.y - prev.y);
+        prev = cur;
+      }
+      return total / 40;
+    };
+    expect(lateStep('constant')).toBeGreaterThan(0.1);
+    expect(lateStep('cosine')).toBeLessThan(0.01);
   });
 
   it('LR Divergence stays numerically finite for every racer, with and without a schedule', () => {

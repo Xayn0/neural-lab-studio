@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { GRID_EXTENT } from '../ml';
 import type { CreatorStudioConfig, DataPoint, MlpConfig } from '../types/lab';
-import { drawCreatorCanvasChrome, getCreatorFrameClasses } from './CreatorBar';
+import { drawCreatorCanvasChrome, getCreatorFrameClasses } from './capture/canvasChrome';
 
 export interface InspectedNeuron {
   layerIdx: number;
@@ -395,7 +395,7 @@ export function DecisionCanvas({
       drawCreatorCanvasChrome(ctx, width, height, s.creatorConfig, {
         labTitle: 'Backprop Arena',
         subtitle: `${s.mlpConfig.dataset.toUpperCase()} · ${s.mlpConfig.optimizer.toUpperCase()} · ${s.mlpConfig.activation} · [${s.mlpConfig.hiddenLayers.join(',')}]`,
-        formula: 'L = -Σ y log p + ½λ‖W‖²',
+        formula: 'L = mean BCE(p, y) + (λ/2)‖W‖²',
         accentColor: '#22d3ee',
         metrics: [
           `Ep ${s.epoch}`,

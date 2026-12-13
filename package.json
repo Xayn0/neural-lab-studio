@@ -2,6 +2,8 @@
   "name": "neurallab-studio",
   "private": true,
   "version": "0.1.0",
+  "description": "Interactive deep-learning lab in the browser: backprop, optimizers, attention, convolution, diffusion and Q-learning computed live.",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vite",
