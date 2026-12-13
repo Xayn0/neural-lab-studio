@@ -2,7 +2,8 @@ import type { MlpConfig } from '../types/lab';
 
 /**
  * One-click "story" setups for the Backprop Arena: each pins the dataset, capacity and optimizer
- * that make a classic training pathology (or a clean fit) obvious within ~80 epochs.
+ * that make a classic training pathology (or a clean fit) visible after BACKPROP_STORY_EPOCHS.
+ * Every blurb's claim is asserted in mlp-v2.test.ts.
  */
 /** Epochs pre-trained when a story preset loads so its lesson is visible immediately (a few hundred milliseconds of compute). */
 export const BACKPROP_STORY_EPOCHS = 240;
@@ -20,7 +21,7 @@ export const BACKPROP_STORY_PRESETS: BackpropStoryPreset[] = [
     id: 'underfitting',
     label: 'Underfitting',
     layers: '[2]',
-    blurb: 'Two neurons cannot bend the boundary: accuracy stalls near a coin flip on the spirals.',
+    blurb: 'Two neurons cannot bend the boundary: accuracy stalls around 60% on the spirals.',
     patch: { dataset: 'spiral', hiddenLayers: [2], activation: 'tanh', optimizer: 'adam', learningRate: 0.04, l2Reg: 0.0005, noise: 0.12 },
   },
   {
@@ -34,7 +35,7 @@ export const BACKPROP_STORY_PRESETS: BackpropStoryPreset[] = [
     id: 'overfitting',
     label: 'Overfitting',
     layers: '[16, 16]',
-    blurb: 'Huge net, noisy moons, zero L2: the boundary snakes around individual stray points.',
+    blurb: 'Big net, noisy moons, zero L2: the boundary snakes around stray points, fitting the training set far better than fresh samples (about 95% vs 80%).',
     patch: { dataset: 'moons', hiddenLayers: [16, 16], activation: 'tanh', optimizer: 'adam', learningRate: 0.06, l2Reg: 0, noise: 0.55 },
   },
   {

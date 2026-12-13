@@ -289,7 +289,7 @@ export const LANDSCAPE_STORY_PRESETS: LandscapeStoryPreset[] = [
   {
     id: 'banana-valley',
     label: 'Banana Valley',
-    blurb: 'A curved narrow valley: Momentum and Nesterov carry speed down the floor, SGD zig-zags.',
+    blurb: 'A curved narrow valley with a nearly flat floor: SGD crawls, while Momentum, Nesterov and the adaptive methods get far closer to the minimum.',
     patch: {
       landscape: 'rosenbrock',
       startX: -1.3,

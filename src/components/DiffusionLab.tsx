@@ -437,8 +437,9 @@ export function DiffusionLab({ canvasRef, creatorConfig }: DiffusionLabProps) {
         </div>
 
         <p className="text-[11px] text-slate-400 px-1">
-          <span className="text-slate-200 font-medium">{samplerInfo.label}:</span> {samplerInfo.description} Each
-          particle keeps its colour from where it lands, so you can watch noise sort itself into art.
+          <span className="text-slate-200 font-medium">{samplerInfo.label}:</span> {samplerInfo.description} The
+          targets are Gaussian mixtures, so the score / velocity is computed exactly in closed form; a real diffusion
+          model would have to learn it with a neural network. Each particle keeps the colour of where it lands.
         </p>
       </div>
 
@@ -447,19 +448,24 @@ export function DiffusionLab({ canvasRef, creatorConfig }: DiffusionLabProps) {
         <div className="lab-panel rounded-2xl p-3.5 space-y-3">
           <div className="grid grid-cols-3 gap-2">
             <div className="rounded-xl bg-slate-950/80 border border-slate-800/80 px-2.5 py-2">
-              <div className="text-[10px] uppercase tracking-wider text-slate-400">t</div>
+              <div className="text-[10px] tracking-wider text-slate-400">t</div>
               <div data-testid="diffusion-t-value" className="text-base font-bold font-mono tabular-nums text-white">
                 {t.toFixed(2)}
               </div>
             </div>
             <div className="rounded-xl bg-slate-950/80 border border-slate-800/80 px-2.5 py-2">
-              <div className="text-[10px] uppercase tracking-wider text-slate-400">σₜ / αₜ</div>
-              <div className="text-sm font-bold font-mono tabular-nums text-violet-300">
+              <div className="text-[10px] tracking-wider text-slate-400">σₜ / αₜ</div>
+              <div className="text-sm font-bold font-mono tabular-nums text-violet-300 whitespace-nowrap">
                 {level.sigma.toFixed(2)} / {level.alpha.toFixed(2)}
               </div>
             </div>
             <div className="rounded-xl bg-slate-950/80 border border-slate-800/80 px-2.5 py-2">
-              <div className="text-[10px] uppercase tracking-wider text-slate-400">Off-Manifold</div>
+              <div
+                className="text-[10px] uppercase tracking-wider text-slate-400"
+                title="Mean distance from each particle to its nearest mixture centre"
+              >
+                Off-Manifold
+              </div>
               <div data-testid="diffusion-error" className="text-base font-bold font-mono tabular-nums text-cyan-300">
                 {manifoldError.toFixed(2)}
               </div>
