@@ -203,7 +203,7 @@ export function ConvolutionLab({ canvasRef, creatorConfig }: ConvolutionLabProps
 
         <p className="text-[11px] text-slate-400 px-1">
           <span className="text-slate-200 font-medium">{spec.name}:</span> {spec.description} Draw directly on the
-          input grid (right-click erases) to feed the network your own shape.
+          input grid (right-click erases) to run the same fixed filter pipeline on your own shape.
         </p>
       </div>
 

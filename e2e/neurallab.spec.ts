@@ -80,6 +80,24 @@ test('Transformer Attention presets and causal mask', async ({ page }, testInfo)
   await page.screenshot({ path: `e2e/screenshots/attention-${testInfo.project.name}.png` });
 });
 
+test('Attention lab discloses hand-crafted weights and trains the toy model in the browser', async ({ page }, testInfo) => {
+  await tid(page, 'lab-tab-attention').click();
+  await expect(tid(page, 'attention-weights-badge')).toContainText('not learned');
+
+  await tid(page, 'attention-mode-random').click();
+  await expect(tid(page, 'attention-weights-badge')).toContainText('Random');
+  await tid(page, 'btn-attention-reroll').click();
+
+  await tid(page, 'attention-mode-trained').click();
+  await tid(page, 'btn-toy-train').click();
+  await expect.poll(() => readNumber(page, 'toy-step'), { timeout: 15_000 }).toBeGreaterThan(20);
+  await tid(page, 'btn-toy-train').click();
+  await tid(page, 'btn-toy-burst').click();
+  await expect.poll(async () => (await tid(page, 'toy-accuracy').innerText()).trim(), { timeout: 15_000 }).toMatch(/^\d+%$/);
+  await expect(tid(page, 'lab-canvas')).toBeVisible();
+  await page.screenshot({ path: `e2e/screenshots/attention-trained-${testInfo.project.name}.png` });
+});
+
 test('six lab tabs wrap without horizontal overflow and expose the MuJoCo 3D link', async ({ page }) => {
   const tabs = ['backprop', 'landscape', 'attention', 'convolution', 'diffusion', 'qlearning'];
   for (const id of tabs) await expect(tid(page, `lab-tab-${id}`)).toBeVisible();
